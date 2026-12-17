@@ -119,3 +119,19 @@ function renderStats(s) {
   setStatus($('#mic'), s.audio ? 'Mic' : 'Mic needs VB-Cable', s.audio ? (s.streaming ? 'ok' : '') : 'wait');
   $('#mic').title = s.audio ? `Phone mic plays into ${s.audio}. Pick "CABLE Output" in your call app` : 'Install VB-Audio Cable to use the phone as a microphone';
 }
+
+// Theme: Midnight Gothic (dark) or Antique Parchment (light), remembered per PC.
+{
+  const btn = $('#theme');
+  const paint = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    btn.replaceChildren(icon(dark ? 'sun' : 'moon'), dark ? 'Light' : 'Dark');
+  };
+  btn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    localStorage.theme = next;
+    paint();
+  });
+  paint();
+}

@@ -281,6 +281,11 @@ pub fn router(hub: Arc<Hub>) -> Router {
             get(|| async { ([(header::CONTENT_TYPE, $ty), (header::CACHE_CONTROL, "no-cache")], include_str!($path)) })
         };
     }
+    macro_rules! static_bytes {
+        ($path:literal, $ty:literal) => {
+            get(|| async { ([(header::CONTENT_TYPE, $ty), (header::CACHE_CONTROL, "max-age=86400")], &include_bytes!($path)[..]) })
+        };
+    }
     Router::new()
         .route("/", asset!("../web/phone.html", "text/html; charset=utf-8"))
         .route("/desk", get(desk_page))
@@ -289,6 +294,10 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/phone.js", asset!("../web/phone.js", "text/javascript"))
         .route("/desk.js", asset!("../web/desk.js", "text/javascript"))
         .route("/manifest.json", asset!("../web/manifest.json", "application/manifest+json"))
+        .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
+        .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
+        .route("/doodles/plug.svg", static_bytes!("../web/doodles/plug.svg", "image/svg+xml"))
+        .route("/doodles/laptop.svg", static_bytes!("../web/doodles/laptop.svg", "image/svg+xml"))
         .route("/info", get(|State(h): State<Arc<Hub>>| async move { axum::Json(h.info()) }))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))

@@ -90,7 +90,7 @@ pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
         .build(&event_loop)?;
     let _webview = WebViewBuilder::new()
         .with_url(url)
-        .with_background_color((20, 20, 21, 255))
+        .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
         .build(&window)?;
 
