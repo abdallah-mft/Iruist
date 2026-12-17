@@ -59,6 +59,8 @@ pub struct Hub {
     meters: Mutex<Meters>,
     t0: Instant,
     next_id: AtomicU64,
+    /// When the last keyframe request went to the phone (hub clock, us).
+    last_kf_us: AtomicU64,
     data_dir: PathBuf,
     ips: Vec<IpAddr>,
     out: (u32, u32),
@@ -122,6 +124,7 @@ impl Hub {
             }),
             t0: Instant::now(),
             next_id: AtomicU64::new(1),
+            last_kf_us: AtomicU64::new(0),
             data_dir,
             ips,
             out,
@@ -166,7 +169,17 @@ impl Hub {
         self.to_phone(Out::Text(s));
     }
 
+    /// Ask the phone for a keyframe, at most one per 800 ms. Requests in between are
+    /// merged into one sent later by `stats_loop`: a burst of requests (a slow or hidden
+    /// window) would otherwise make the phone send keyframe after keyframe and stutter.
     fn request_keyframe(&self) {
+        let now = self.now_us();
+        let last = self.last_kf_us.load(Ordering::Relaxed);
+        if last != 0 && now.saturating_sub(last) < 800_000 {
+            self.shared.want_keyframe.store(true, Ordering::Relaxed);
+            return;
+        }
+        self.last_kf_us.store(now.max(1), Ordering::Relaxed);
         self.to_phone(Out::Text(r#"{"t":"kf"}"#.into()));
     }
 
@@ -225,13 +238,9 @@ impl Hub {
 
 async fn stats_loop(hub: Arc<Hub>) {
     let mut tick = tokio::time::interval(Duration::from_millis(500));
-    let mut last_kf = Instant::now() - Duration::from_secs(1);
     loop {
         tick.tick().await;
-        if hub.shared.want_keyframe.swap(false, Ordering::Relaxed)
-            && last_kf.elapsed() > Duration::from_millis(300)
-        {
-            last_kf = Instant::now();
+        if hub.shared.want_keyframe.swap(false, Ordering::Relaxed) {
             hub.request_keyframe();
         }
         let now = Instant::now();
@@ -507,12 +516,17 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
         }
     }
     hub.request_keyframe();
+    // A hidden (minimized) window pauses its video so it cannot fall behind.
+    let mut video_on = true;
     loop {
         tokio::select! {
             out = rx.recv() => {
                 let msg = match out {
                     Ok(Out::Text(s)) => Message::Text(s.into()),
-                    Ok(Out::Bin(b)) => Message::Binary(b),
+                    Ok(Out::Bin(b)) => {
+                        if !video_on && b.first() == Some(&1) { continue; }
+                        Message::Binary(b)
+                    }
                     Err(broadcast::error::RecvError::Lagged(_)) => {
                         // Missed video: ask for a fresh keyframe.
                         let _ = sink.send(Message::Text(r#"{"t":"resync"}"#.into())).await;
@@ -527,6 +541,14 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                 let Some(Ok(msg)) = msg else { break };
                 if let Message::Text(t) = msg {
                     if let Some(m) = parse_obj(&t) {
+                        if m.get("t").and_then(Value::as_str) == Some("video") {
+                            let on = m.get("on").and_then(Value::as_bool).unwrap_or(true);
+                            if on && !video_on {
+                                hub.request_keyframe();
+                            }
+                            video_on = on;
+                            continue;
+                        }
                         if let Some(r) = handle_common(&hub, &m) {
                             if sink.send(Message::Text(r.into())).await.is_err() { break; }
                         }

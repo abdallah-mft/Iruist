@@ -1,4 +1,4 @@
-import { connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
+import { pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
@@ -8,8 +8,10 @@ let state = { ez: 1, cx: 0.5, cy: 0.5 };
 let shownVp = { ez: 1, cx: 0.5, cy: 0.5 };
 let phone = { on: false, link: null, name: null };
 
-const conn = connect('desk', { onText, onBin: (b) => video.push(b), onClose: () => setPhone(false) });
+const conn = connect('desk', { onText, onBin: (b) => video.push(b), onOpen: () => restatePause && restatePause(), onClose: () => setPhone(false) });
+let restatePause = null;
 const video = createVideo(conn);
+restatePause = pauseWhenHidden(conn, video);
 const panel = buildPanel($('#panel'), send, { role: 'desk' });
 attachGestures(canvas, () => state, (vp) => send(vp));
 $('#recenter').append(icon('crosshair'), 'Recenter');

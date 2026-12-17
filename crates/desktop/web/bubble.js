@@ -1,7 +1,7 @@
 // Floating camera bubble: plain always-on-top video of the Iruist camera.
 // The app cuts the window to the shape (circle, square, 16:9); this page only
 // draws video and turns mouse input into move/resize requests (window.ipc).
-import { connect, createVideo, drawView, easeVp, clampVp, orientationOf } from '/controls.js';
+import { pauseWhenHidden, connect, createVideo, drawView, easeVp, clampVp, orientationOf } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view'), ctx = canvas.getContext('2d', { alpha: false });
@@ -22,9 +22,12 @@ const conn = connect('desk', {
     else if (m.t === 'phone' && !m.connected) video.clear();
   },
   onBin: (b) => video.push(b),
+  onOpen: () => restatePause && restatePause(),
   onClose: () => video.clear(),
 });
+let restatePause = null;
 const video = createVideo(conn);
+restatePause = pauseWhenHidden(conn, video);
 
 // ---------- shape ----------
 

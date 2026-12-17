@@ -477,6 +477,26 @@ export function fmtStats(s) {
  * WebCodecs H.264 receiver shared by the desk preview and the camera bubble.
  * Keeps only the newest frame, waits for keyframes after any gap, never builds latency.
  */
+/**
+ * Pause this page's video while it is hidden (minimized window), resume with a fresh decoder.
+ * The app also calls window.__iruistHidden(bool) from the native side, since a minimized
+ * WebView does not always report document.hidden.
+ */
+export function pauseWhenHidden(conn, video) {
+  let nativeHidden = false, paused = false;
+  const apply = () => {
+    const hide = nativeHidden || document.hidden;
+    if (hide === paused) return;
+    paused = hide;
+    conn.send({ t: 'video', on: !hide });
+    if (!hide) video.reset();
+  };
+  document.addEventListener('visibilitychange', apply);
+  window.__iruistHidden = (h) => { nativeHidden = !!h; apply(); };
+  // After a reconnect the server starts with video on: restate a pause.
+  return () => { if (paused) conn.send({ t: 'video', on: false }); };
+}
+
 export function createVideo(conn) {
   let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0;
   function reset() {

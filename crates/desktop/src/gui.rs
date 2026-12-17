@@ -85,7 +85,12 @@ fn save_spot(s: &BubbleSpot) {
 
 struct BubbleWin {
     window: tao::window::Window,
-    _webview: wry::WebView,
+    webview: wry::WebView,
+}
+
+/// Tell a page whether its window is minimized, so it pauses video instead of falling behind.
+fn tell_hidden(webview: &wry::WebView, hidden: bool) {
+    let _ = webview.evaluate_script(&format!("window.__iruistHidden && window.__iruistHidden({hidden})"));
 }
 
 fn open_bubble(
@@ -129,7 +134,7 @@ fn open_bubble(
             let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
         })
         .build(&window)?;
-    Ok(BubbleWin { window, _webview: webview })
+    Ok(BubbleWin { window, webview })
 }
 
 /// Port used only to keep one Iruist running at a time.
@@ -222,7 +227,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok())
         .build(&event_loop)?;
     let p3 = event_loop.create_proxy();
-    let _webview = WebViewBuilder::new()
+    let webview = WebViewBuilder::new()
         .with_url(url)
         .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
@@ -234,6 +239,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
     let proxy = event_loop.create_proxy();
     let mut spot = load_spot();
     let mut bubble: Option<BubbleWin> = None;
+    let mut main_hidden = false;
 
     let menu = Menu::new();
     let show = MenuItem::new("Open Iruist", true, None);
@@ -269,19 +275,31 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                 tray.take();
                 *flow = ControlFlow::Exit;
             }
+            Event::WindowEvent { window_id, event: WindowEvent::Resized(sz), .. } if window_id == main_id => {
+                let hidden = sz.width == 0 || sz.height == 0 || window.is_minimized();
+                if hidden != main_hidden {
+                    main_hidden = hidden;
+                    tell_hidden(&webview, hidden);
+                }
+            }
             Event::WindowEvent { window_id, event, .. } if bubble.as_ref().is_some_and(|b| b.window.id() == window_id) => {
                 let b = bubble.as_ref().unwrap();
                 match event {
                     WindowEvent::CloseRequested => toggle_bubble = true,
-                    WindowEvent::Moved(p) => {
+                    // Minimized windows sit at -32000: not a spot to remember.
+                    WindowEvent::Moved(p) if p.x > -30000 && p.y > -30000 && !b.window.is_minimized() => {
                         spot.x = p.x;
                         spot.y = p.y;
                     }
                     WindowEvent::Resized(sz) => {
-                        let l = sz.to_logical::<f64>(b.window.scale_factor());
-                        spot.w = l.width;
-                        spot.h = l.height;
-                        clip_bubble(&b.window, &spot.shape);
+                        let hidden = sz.width == 0 || sz.height == 0 || b.window.is_minimized();
+                        tell_hidden(&b.webview, hidden);
+                        if !hidden {
+                            let l = sz.to_logical::<f64>(b.window.scale_factor());
+                            spot.w = l.width;
+                            spot.h = l.height;
+                            clip_bubble(&b.window, &spot.shape);
+                        }
                     }
                     _ => {}
                 }
@@ -354,7 +372,13 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
             }
             _ => {}
         }
-        if toggle_bubble {
+        // A minimized bubble has no taskbar button: "toggle" brings it back instead of closing it.
+        if toggle_bubble && bubble.as_ref().is_some_and(|b| b.window.is_minimized()) {
+            let b = bubble.as_ref().unwrap();
+            b.window.set_minimized(false);
+            b.window.set_always_on_top(true);
+            tell_hidden(&b.webview, false);
+        } else if toggle_bubble {
             if bubble.take().is_some() {
                 spot.open = false;
             } else {
