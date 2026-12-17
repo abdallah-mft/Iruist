@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -59,12 +60,13 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
     val track = caps?.optJSONObject("track") ?: JSONObject()
     Column(Modifier.fillMaxHeight().fillMaxWidth().background(C.bg0)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", style = T.body.copy(fontSize = androidx.compose.ui.unit.TextUnit(16f, androidx.compose.ui.unit.TextUnitType.Sp)), modifier = Modifier.weight(1f))
+            Text("Settings", style = T.title.copy(fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp)), modifier = Modifier.weight(1f))
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Ic.close, "Close settings", tint = C.text2, modifier = Modifier.size(18.dp))
+                Icon(Ic.close, "Close settings", tint = C.ink, modifier = Modifier.size(22.dp))
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
+        val line = C.line
+        Box(Modifier.fillMaxWidth().height(2.dp).drawBehind { dashedLine(0f, line) })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
 
             // Lens
@@ -117,8 +119,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(Modifier.weight(1f).height(36.dp).clip(shape).background(C.bg2).border(1.dp, C.line, shape).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.weight(1f).height(44.dp).sketch(fill = C.surface, seed = 52).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (name.isEmpty()) Text("Preset name", style = T.body2.copy(color = C.text3))
                         BasicTextField(
                             value = name, onValueChange = { name = it.take(24) }, singleLine = true, textStyle = T.body,
@@ -205,6 +206,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
             Group("Phone") {
                 SwitchRow("Microphone", state.optBoolean("mic", true)) { set("mic", it) }
                 SwitchRow("Black screen", state.optBoolean("stealth")) { set("stealth", it) }
+                SegmentRow("Theme", listOf("system" to "Auto", "dark" to "Dark", "light" to "Light"), Theme.choice) { Theme.set(it) }
                 Spacer(Modifier.height(8.dp))
                 Button("Disconnect", icon = Ic.power) { Engine.disconnect() }
             }
@@ -214,14 +216,12 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
 
 @Composable
 private fun PresetChip(name: String, onGo: () -> Unit, onDelete: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
-    Row(Modifier.height(32.dp).clip(shape).background(C.bg2).border(1.dp, C.line, shape), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.fillMaxHeight().clickable(onClick = onGo).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-            Text(name, style = T.body2.copy(color = C.text1))
+    Row(Modifier.height(40.dp).sketch(fill = C.goldFill, seed = name.hashCode()), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxHeight().clickable(onClick = onGo).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(name, style = T.button.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)))
         }
-        Box(Modifier.size(1.dp, 32.dp).background(C.line))
-        Box(Modifier.fillMaxHeight().clickable(onClick = onDelete).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            Icon(Ic.close, "Delete $name", tint = C.text3, modifier = Modifier.size(14.dp))
+        Box(Modifier.fillMaxHeight().clickable(onClick = onDelete).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Icon(Ic.close, "Delete $name", tint = C.ink, modifier = Modifier.size(16.dp))
         }
     }
 }

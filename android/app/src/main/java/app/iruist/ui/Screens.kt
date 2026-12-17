@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -81,47 +82,52 @@ fun IruistApp(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConn
 
 @Composable
 fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConnect: (Host) -> Unit) {
-    Row(Modifier.fillMaxSize().background(C.bg1).safeDrawingPadding().padding(horizontal = 40.dp, vertical = 32.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
+    Box(Modifier.fillMaxSize().background(C.paper)) {
+    Row(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 40.dp, vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Text("Iruist", style = T.label.copy(color = C.text2))
-            Spacer(Modifier.height(12.dp))
-            Text("Use this phone as your PC's camera", style = T.title)
-            Spacer(Modifier.height(12.dp))
-            Text("Start Iruist on the PC, then pick it here. Same Wi-Fi, or plugged in with USB debugging on.", style = T.body.copy(color = C.text2))
+            Text("Iruist", style = T.heading.copy(color = C.muted))
+            Spacer(Modifier.height(8.dp))
+            val mark = C.goldFill
+            Text("Use this phone as", style = T.title)
+            Text("your PC's camera", style = T.title, modifier = Modifier.drawBehind {
+                drawRect(mark, topLeft = Offset(0f, size.height * 0.55f), size = Size(size.width, size.height * 0.33f))
+            })
+            Spacer(Modifier.height(14.dp))
+            Text("Start Iruist on the PC, then pick it here. Same Wi-Fi, or plugged in with USB debugging on.", style = T.body.copy(color = C.muted))
             if (!hasCamera) {
                 Spacer(Modifier.height(24.dp))
                 Button("Allow camera and microphone", primary = true, onClick = onGrant)
             }
         }
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
-            Text(if (hosts.isEmpty()) "Looking for PCs" else "PCs running Iruist", style = T.label)
-            Spacer(Modifier.height(8.dp))
-            val shape = RoundedCornerShape(12.dp)
-            Column(Modifier.fillMaxWidth().clip(shape).background(C.bg2).border(1.dp, C.line, shape)) {
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
+            Text(if (hosts.isEmpty()) "Looking for PCs" else "PCs running Iruist", style = T.heading)
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().sketch(fill = C.surface, shadow = C.accentFill, corner = 16.dp, seed = 21).padding(6.dp)) {
                 if (hosts.isEmpty()) {
-                    Text("Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.", style = T.body2, modifier = Modifier.padding(16.dp))
+                    Text("Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.", style = T.body2, modifier = Modifier.padding(12.dp))
                 }
+                val line = C.line
                 hosts.forEachIndexed { i, h ->
-                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(C.line))
                     Row(
-                        Modifier.fillMaxWidth().height(56.dp).clickable(enabled = hasCamera) { onConnect(h) }.padding(horizontal = 16.dp),
+                        Modifier.fillMaxWidth().height(60.dp)
+                            .drawBehind { if (i > 0) dashedLine(0f, line) }
+                            .clickable(enabled = hasCamera) { onConnect(h) }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(h.name, style = T.body)
-                            Text(if (h.usb) "USB cable" else "${h.address} · Wi-Fi", style = T.value.copy(color = C.text3))
+                            Text(h.name, style = T.button)
+                            Text(if (h.usb) "USB cable" else "${h.address} · Wi-Fi", style = T.value.copy(color = C.muted))
                         }
-                        Text("Connect", style = T.body2.copy(color = if (hasCamera) C.accent else C.text3))
+                        Text("Connect", style = T.button.copy(color = if (hasCamera) C.accent else C.faint))
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             var ip by remember { mutableStateOf("") }
             val go = { ip.trim().takeIf { it.isNotEmpty() }?.let { onConnect(Host(it, it, 47822, usb = false)) } }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val s = RoundedCornerShape(8.dp)
-                Box(Modifier.weight(1f).height(36.dp).clip(s).background(C.bg2).border(1.dp, C.line, s).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                    if (ip.isEmpty()) Text("PC address, like 192.168.1.20", style = T.body2.copy(color = C.text3))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f).height(44.dp).sketch(fill = C.surface, seed = 33).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+                    if (ip.isEmpty()) Text("PC address, like 192.168.1.20", style = T.body2.copy(color = C.faint))
                     BasicTextField(
                         value = ip, onValueChange = { ip = it.take(64) }, singleLine = true, textStyle = T.body.copy(fontFamily = Mono),
                         cursorBrush = SolidColor(C.accent),
@@ -133,6 +139,17 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 Button("Connect") { go() }
             }
         }
+    }
+        ThemeToggle(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
+    }
+}
+
+/** Switches between Midnight Gothic and Antique Parchment. */
+@Composable
+fun ThemeToggle(modifier: Modifier = Modifier) {
+    val dark = Theme.palette.dark
+    Box(modifier) {
+        RoundButton(if (dark) Ic.sun else Ic.moon, if (dark) "Light theme" else "Dark theme") { Theme.set(if (dark) "light" else "dark") }
     }
 }
 
@@ -188,17 +205,17 @@ fun CameraScreen() {
                     Phase.Reconnecting -> C.accent to "Reconnecting"
                     else -> C.accent to "Connecting"
                 }
-                Dot(dot)
+                Dot(dot, outline = Color.White)
                 Spacer(Modifier.width(8.dp))
-                Text(text, style = T.body2.copy(color = Color(0xE6FFFFFF)))
+                Text(text, style = T.button.copy(color = Color.White))
                 Spacer(Modifier.weight(1f))
                 Text(readout(stats), style = T.value.copy(color = Color(0xCCFFFFFF)))
             }
             status.message?.let {
-                Text(it, style = T.body2.copy(color = C.text1), modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding()
-                    .padding(20.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC0F0F10)).padding(horizontal = 12.dp, vertical = 8.dp))
+                Text(it, style = T.body2.copy(color = C.ink), modifier = Modifier.align(Alignment.BottomStart).safeDrawingPadding()
+                    .padding(20.dp).sketch(fill = C.surface, shadow = C.redFill, seed = 41).padding(horizontal = 14.dp, vertical = 10.dp))
             }
-            Text("%.1fx".format(state.vp().ez), style = T.value.copy(color = Color(0xD9FFFFFF)),
+            Text("%.1fx".format(state.vp().ez), style = T.button.copy(color = Color.White),
                 modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 84.dp, bottom = 20.dp))
 
             // Rail
@@ -228,7 +245,7 @@ fun CameraScreen() {
                 exit = slideOutHorizontally(tween(220)) { it },
                 modifier = Modifier.align(Alignment.CenterEnd),
             ) {
-                Box(Modifier.width(380.dp).fillMaxHeight().border(1.dp, C.line)) {
+                Box(Modifier.width(400.dp).fillMaxHeight().background(C.paper)) {
                     SettingsPanel(state, caps) { settings = false }
                 }
             }
