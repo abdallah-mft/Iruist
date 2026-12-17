@@ -11,3 +11,4 @@ build/
 /third_party/softcam/**/x64/
 /third_party/softcam/**/Release/
 /third_party/softcam/**/*.user
+/tools/

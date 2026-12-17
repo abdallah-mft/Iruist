@@ -14,7 +14,8 @@ microphone with remote camera controls, 8x digital pan/zoom and live stats.
    Accept the self-signed certificate once, then tap **Start camera**.
 5. In Zoom/OBS/Discord/Chrome, select the camera **DirectShow Softcam**.
 
-USB: `adb reverse tcp:47821 tcp:47821`, then open `http://localhost:47821` on the phone.
+USB: put Android platform-tools in `tools/platform-tools/` (or `C:\platform-tools`), enable USB debugging,
+plug the phone in. Iruist runs `adb reverse` and opens Chrome on the phone automatically.
 
 Options: `run.bat --out 1280x720` changes the virtual camera size (default 1920x1080).
 

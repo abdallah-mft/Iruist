@@ -5,6 +5,7 @@
 mod audio;
 mod hub;
 mod render;
+mod usb;
 mod vcam;
 mod video;
 
@@ -83,6 +84,7 @@ async fn main() -> anyhow::Result<()> {
     let ips = lan_ips();
     let hub = hub::Hub::start(out, data_dir(), ips.clone());
     let app = hub::router(hub.clone());
+    usb::spawn();
 
     let (cert, key) = load_or_create_cert(&ips)?;
     let tls = axum_server::tls_rustls::RustlsConfig::from_pem(cert, key).await?;
@@ -98,7 +100,7 @@ async fn main() -> anyhow::Result<()> {
     for ip in &ips {
         println!("  Phone (Wi-Fi):  https://{ip}:{HTTPS_PORT}/");
     }
-    println!("  Phone (USB):    adb reverse tcp:{HTTP_PORT} tcp:{HTTP_PORT}  then  http://localhost:{HTTP_PORT}/");
+    println!("  Phone (USB):    plug in with USB debugging on; Chrome opens automatically");
     println!("  Desktop panel:  http://127.0.0.1:{HTTP_PORT}/desk\n");
     if let Some(ip) = ips.first() {
         let url = format!("https://{ip}:{HTTPS_PORT}/");
