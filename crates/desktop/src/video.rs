@@ -9,7 +9,7 @@ use bytes::Bytes;
 use iruist_eptz::Smoother;
 
 use crate::mfdec::MfDecoder;
-use crate::render::{View, render_bgr};
+use crate::render::{View, Yuv, render_bgr};
 use crate::vcam::VirtualCamera;
 
 pub struct VideoIn {
@@ -37,16 +37,40 @@ pub struct Shared {
     pub queued: std::sync::atomic::AtomicUsize,
 }
 
+/// A decoded picture copied out of the decoder, handed to the render thread.
+struct Planes {
+    w: usize,
+    h: usize,
+    sy: usize,
+    suv: usize,
+    y: Vec<u8>,
+    u: Vec<u8>,
+    v: Vec<u8>,
+}
+
+/// Latest-frame mailbox: the decoder overwrites, the renderer takes. Buffers are recycled.
+#[derive(Default)]
+struct Mailbox {
+    latest: Option<Planes>,
+    free: Option<Planes>,
+    closed: bool,
+}
+
+type Slot = Arc<(Mutex<Mailbox>, std::sync::Condvar)>;
+
 pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
-    let vcam = match VirtualCamera::open(out_w, out_h) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            tracing::warn!("virtual camera unavailable: {e:#}");
-            None
-        }
-    };
-    shared.stats.lock().unwrap().vcam = vcam.is_some();
-    let mut out = vec![0u8; (out_w * out_h * 3) as usize];
+    let slot: Slot = Arc::new((Mutex::new(Mailbox::default()), std::sync::Condvar::new()));
+    {
+        let (slot, shared) = (slot.clone(), shared.clone());
+        let _ = std::thread::Builder::new().name("render".into()).spawn(move || render_loop(slot, shared, out_w, out_h));
+    }
+    decode_loop(rx, &shared, &slot);
+    let (m, cv) = &*slot;
+    m.lock().unwrap().closed = true;
+    cv.notify_all();
+}
+
+fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
     let mut dec = match MfDecoder::new() {
         Ok(d) => d,
         Err(e) => {
@@ -55,12 +79,7 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
         }
     };
     let mut synced = false;
-    let mut smoother = Smoother::new(Default::default(), 0.12);
-    let mut last_render = Instant::now();
     let mut decode_ewma = 0.0f32;
-    let mut render_ewma = 0.0f32;
-    let mut last_check = Instant::now();
-
     loop {
         let Ok(mut pkt) = rx.recv() else { return };
         shared.queued.fetch_sub(1, Ordering::Relaxed);
@@ -70,29 +89,31 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
             } else {
                 synced = true;
                 let t = Instant::now();
-                // Render only the newest frame when the decoder falls behind.
-                let more_queued = shared.queued.load(Ordering::Relaxed) > 0;
                 let mut got = false;
+                // Every frame is decoded (references); only the newest is handed on.
                 let r = dec.decode(&pkt.data, |src| {
                     got = true;
-                    if more_queued {
-                        return;
+                    let (m, cv) = &**slot;
+                    let mut mb = m.lock().unwrap();
+                    let mut p = mb.free.take().or_else(|| mb.latest.take()).unwrap_or(Planes {
+                        w: 0, h: 0, sy: 0, suv: 0, y: Vec::new(), u: Vec::new(), v: Vec::new(),
+                    });
+                    drop(mb);
+                    p.w = src.w;
+                    p.h = src.h;
+                    p.sy = src.sy;
+                    p.suv = src.suv;
+                    p.y.clear();
+                    p.y.extend_from_slice(src.y);
+                    p.u.clear();
+                    p.u.extend_from_slice(src.u);
+                    p.v.clear();
+                    p.v.extend_from_slice(src.v);
+                    let mut mb = m.lock().unwrap();
+                    if let Some(old) = mb.latest.replace(p) {
+                        mb.free = Some(old);
                     }
-                    let mut view = *shared.view.lock().unwrap();
-                    smoother.set_target(view.viewport);
-                    let now = Instant::now();
-                    view.viewport = smoother.step(now.duration_since(last_render).as_secs_f32().min(0.1));
-                    last_render = now;
-                    let t2 = Instant::now();
-                    render_bgr(&src, view, &mut out, out_w as usize, out_h as usize);
-                    if let Some(v) = &vcam {
-                        v.send(&out);
-                    }
-                    render_ewma = render_ewma * 0.9 + t2.elapsed().as_secs_f32() * 100.0;
-                    let mut s = shared.stats.lock().unwrap();
-                    s.width = src.w as u32;
-                    s.height = src.h as u32;
-                    s.render_ms = render_ewma;
+                    cv.notify_one();
                 });
                 match r {
                     Ok(()) => {
@@ -118,12 +139,6 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
                     }
                 }
             }
-            if last_check.elapsed().as_millis() > 500 {
-                last_check = Instant::now();
-                if let Some(v) = &vcam {
-                    shared.stats.lock().unwrap().vcam_in_use = v.is_connected();
-                }
-            }
             match rx.try_recv() {
                 Ok(p) => {
                     shared.queued.fetch_sub(1, Ordering::Relaxed);
@@ -136,3 +151,101 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
     }
 }
 
+fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
+    let vcam = match VirtualCamera::open(out_w, out_h) {
+        Ok(v) => Some(v),
+        Err(e) => {
+            tracing::warn!("virtual camera unavailable: {e:#}");
+            None
+        }
+    };
+    shared.stats.lock().unwrap().vcam = vcam.is_some();
+    let mut out = vec![0u8; (out_w * out_h * 3) as usize];
+    let mut smoother = Smoother::new(Default::default(), 0.12);
+    let mut last_render = Instant::now();
+    let mut render_ewma = 0.0f32;
+    let mut last_check = Instant::now() - std::time::Duration::from_secs(1);
+    let (m, cv) = &*slot;
+    loop {
+        let planes = {
+            let mut mb = m.lock().unwrap();
+            loop {
+                if mb.closed {
+                    return;
+                }
+                if let Some(p) = mb.latest.take() {
+                    break Some(p);
+                }
+                let (g, to) = cv.wait_timeout(mb, std::time::Duration::from_millis(500)).unwrap();
+                mb = g;
+                if to.timed_out() {
+                    break None;
+                }
+            }
+        };
+        // Is an app (Zoom, OBS, CameraThing...) reading the virtual camera? Checked even without video.
+        if last_check.elapsed().as_millis() >= 500 {
+            last_check = Instant::now();
+            if let Some(v) = &vcam {
+                shared.stats.lock().unwrap().vcam_in_use = v.is_connected();
+            }
+        }
+        let Some(p) = planes else {
+            // No video for a while: show the Iruist card instead of a frozen picture.
+            if let Some(v) = &vcam {
+                if last_render.elapsed().as_secs_f32() > 1.5 {
+                    placeholder(&mut out, out_w as usize, out_h as usize);
+                    v.send(&out);
+                }
+            }
+            continue;
+        };
+        let mut view = *shared.view.lock().unwrap();
+        smoother.set_target(view.viewport);
+        let now = Instant::now();
+        view.viewport = smoother.step(now.duration_since(last_render).as_secs_f32().min(0.1));
+        last_render = now;
+        let src = Yuv { w: p.w, h: p.h, y: &p.y, u: &p.u, v: &p.v, sy: p.sy, suv: p.suv };
+        render_bgr(&src, view, &mut out, out_w as usize, out_h as usize);
+        if let Some(v) = &vcam {
+            v.send(&out);
+        }
+        render_ewma = render_ewma * 0.9 + now.elapsed().as_secs_f32() * 100.0;
+        {
+            let mut s = shared.stats.lock().unwrap();
+            s.width = p.w as u32;
+            s.height = p.h as u32;
+            s.render_ms = render_ewma;
+        }
+        let mut mb = m.lock().unwrap();
+        if mb.free.is_none() {
+            mb.free = Some(p);
+        }
+    }
+}
+
+/// "Waiting for phone" card in the app colors: midnight, lens rings, sage dot. BGR, top-down.
+fn placeholder(out: &mut [u8], w: usize, h: usize) {
+    use rayon::prelude::*;
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    let r = h as f32 * 0.16;
+    out.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
+        for x in 0..w {
+            let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let d = (dx * dx + dy * dy).sqrt();
+            let dot = ((dx - r * 1.05).powi(2) + (dy + r * 1.05).powi(2)).sqrt();
+            let mut c = [29u8, 15, 11];
+            let ring = |rad: f32, half: f32| (half + 0.5 - (d - rad).abs()).clamp(0.0, 1.0);
+            let mix = |c: &mut [u8; 3], o: [u8; 3], a: f32| {
+                for i in 0..3 {
+                    c[i] = (c[i] as f32 + (o[i] as f32 - c[i] as f32) * a) as u8;
+                }
+            };
+            mix(&mut c, [255, 202, 207], ring(r, r * 0.07));
+            mix(&mut c, [174, 227, 250], ring(r * 0.55, r * 0.1));
+            mix(&mut c, [255, 202, 207], (r * 0.2 + 0.5 - d).clamp(0.0, 1.0));
+            mix(&mut c, [164, 199, 156], (r * 0.16 + 0.5 - dot).clamp(0.0, 1.0));
+            row[x * 3..x * 3 + 3].copy_from_slice(&c);
+        }
+    });
+}

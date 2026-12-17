@@ -108,7 +108,7 @@ fn main() -> anyhow::Result<()> {
             std::process::exit(1);
         }
     });
-    gui::run(format!("http://127.0.0.1:{HTTP_PORT}/desk"), instance)
+    gui::run(format!("http://127.0.0.1:{HTTP_PORT}"), instance)
 }
 
 /// Console when headless or debug; otherwise a log file next to the settings.

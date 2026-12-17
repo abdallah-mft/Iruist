@@ -179,6 +179,18 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                 SliderRow("Temperature", k.toFloat(), 2800f, 7500f, { "${it.roundToInt()}K" }, enabled = state.optString("wb") == "manual") { set("kelvin", it.roundToInt()) }
             }
 
+            // Image
+            val names = mapOf("auto" to "Auto", "50" to "50 Hz", "60" to "60 Hz", "off" to "Off", "fast" to "Fast", "hq" to "High quality")
+            fun opts(key: String) = track.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getString(it) }.map { it to (names[it] ?: it) } }
+            val flicker = opts("antibanding"); val nr = opts("noiseReduction"); val edge = opts("edge")
+            if (flicker != null || nr != null || edge != null || track.optBoolean("ois") || track.optBoolean("eis")) Group("Image") {
+                flicker?.let { ChoiceRow("Anti-flicker", it, state.optString("flicker", "auto")) { v -> set("flicker", v) } }
+                if (track.optBoolean("ois")) SwitchRow("Optical stabilization", state.optBoolean("ois", true)) { set("ois", it) }
+                if (track.optBoolean("eis")) SwitchRow("Digital stabilization", state.optBoolean("eis", false)) { set("eis", it) }
+                nr?.let { ChoiceRow("Noise reduction", it, state.optString("nr", "fast")) { v -> set("nr", v) } }
+                edge?.let { ChoiceRow("Sharpness", it, state.optString("sharp", "fast")) { v -> set("sharp", v) } }
+            }
+
             // Quality
             Group("Quality") {
                 val modes = caps?.optJSONArray("modes") ?: JSONArray()
@@ -205,6 +217,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
 
             Group("Phone") {
                 SwitchRow("Microphone", state.optBoolean("mic", true)) { set("mic", it) }
+                SwitchRow("Voice cleanup", state.optBoolean("noise", true)) { set("noise", it) }
                 SwitchRow("Black screen", state.optBoolean("stealth")) { set("stealth", it) }
                 SegmentRow("Theme", listOf("system" to "Auto", "dark" to "Dark", "light" to "Light"), Theme.choice) { Theme.set(it) }
                 Spacer(Modifier.height(8.dp))

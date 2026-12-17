@@ -200,6 +200,7 @@ const ICON_PATHS = {
   torch: '<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M12 14v2"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  bubble: '<circle cx="11" cy="13" r="7"/><circle cx="18.5" cy="5.5" r="2.5"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -373,6 +374,16 @@ export function buildPanel(root, send, { role }) {
         slider('kelvin', 'Temperature', ct.min, ct.max, ct.step || 50, (v) => Math.round(v) + 'K')));
     }
 
+    // Image: flicker, stabilization, noise reduction, sharpness
+    const NAMES = { auto: 'Auto', 50: '50 Hz (Europe, Africa, Asia)', 60: '60 Hz (Americas)', off: 'Off', fast: 'Fast', hq: 'High quality' };
+    const im = [];
+    if (t.antibanding) im.push(select('flicker', 'Anti-flicker', t.antibanding.map((v) => [v, NAMES[v] || v])));
+    if (t.ois) im.push(toggle('ois', 'Optical stabilization'));
+    if (t.eis) im.push(toggle('eis', 'Digital stabilization'));
+    if (t.noiseReduction) im.push(select('nr', 'Noise reduction', t.noiseReduction.map((v) => [v, NAMES[v] || v])));
+    if (t.edge) im.push(select('sharp', 'Sharpness', t.edge.map((v) => [v, NAMES[v] || v])));
+    if (im.length) root.append(group('Image', ...im, t.eis ? h('p', { class: 'hint' }, 'Digital stabilization crops a little and adds a frame of delay') : ''));
+
     // Quality
     const q = [];
     if (modes.length) {
@@ -394,6 +405,7 @@ export function buildPanel(root, send, { role }) {
 
     root.append(group('Phone',
       toggle('mic', 'Microphone'),
+      ...(caps && caps.native ? [toggle('noise', 'Voice cleanup (echo and noise)')] : []),
       toggle('stealth', 'Black screen')));
   }
 
@@ -455,4 +467,50 @@ export function fmtStats(s) {
   if (!s || !s.streaming) return [];
   const r = readout(s);
   return [r.res, `${r.fps} fps`, r.rate, r.lat, r.link];
+}
+
+
+/**
+ * WebCodecs H.264 receiver shared by the desk preview and the camera bubble.
+ * Keeps only the newest frame, waits for keyframes after any gap, never builds latency.
+ */
+export function createVideo(conn) {
+  let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0;
+  function reset() {
+    if (decoder && decoder.state !== 'closed') { try { decoder.close(); } catch {} }
+    decoder = null;
+    waitingKey = true;
+    if (!codec || !('VideoDecoder' in window)) return;
+    const dec = new VideoDecoder({
+      output: (f) => { if (frame) frame.close(); frame = f; lastAt = performance.now(); },
+      error: () => { if (decoder === dec) setTimeout(() => { if (decoder === dec) { reset(); conn.send({ t: 'kf' }); } }, 100); },
+    });
+    try {
+      dec.configure({ codec, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
+    } catch {
+      try { dec.configure({ codec, optimizeForLatency: true }); } catch { return; }
+    }
+    decoder = dec;
+    conn.send({ t: 'kf' });
+  }
+  return {
+    setCodec(c) { if (c !== codec) { codec = c; reset(); } },
+    reset,
+    clear() { if (frame) { frame.close(); frame = null; } },
+    get frame() { return frame; },
+    get lastAt() { return lastAt; },
+    push(buf) {
+      if (buf.byteLength < 11) return;
+      const u8 = new Uint8Array(buf);
+      if (u8[0] !== 1 || !decoder || decoder.state !== 'configured') return;
+      const key = (u8[1] & 1) === 1;
+      if (waitingKey && !key) return;
+      waitingKey = false;
+      if (decoder.decodeQueueSize > 3) { waitingKey = true; conn.send({ t: 'kf' }); return; }
+      const ts = Number(new DataView(buf).getBigUint64(2));
+      try {
+        decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data: u8.subarray(10) }));
+      } catch { waitingKey = true; }
+    },
+  };
 }

@@ -67,9 +67,12 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 .tally .lamp { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; }
 .tally.live { color: var(--ink); background: var(--red-fill); }
 .tally.live .lamp { background: var(--red); }
+.tally.waiting { color: var(--ink); background: var(--gold-fill); }
+.tally.waiting .lamp { background: var(--gold); }
 
 /* inspector panel */
-.panel { display: flex; flex-direction: column; }
+.panel { display: flex; flex-direction: column; transition: opacity 150ms var(--ease); }
+.panel.off { opacity: 0.4; pointer-events: none; }
 .group { padding: 14px 0 16px; border-top: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
 .group:first-child { border-top: 0; padding-top: 0; }
 .group h3 { margin: 0 0 6px; font: 700 20px/1.2 var(--hand); }
@@ -129,7 +132,7 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .deskbar { display: flex; align-items: center; gap: 20px; height: 64px; padding: 0 24px; flex: none;
   border-bottom: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 24px/1 var(--hand); }
-.brand svg { width: 26px; height: 26px; stroke-width: 2; }
+.brand img { width: 32px; height: 32px; display: block; }
 .deskbar .spacer { flex: 1; }
 .deskmain { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
 .stage { padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; min-width: 0; overflow-y: auto; }
@@ -152,9 +155,7 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
   background: var(--surface); box-shadow: 6px 6px 0 var(--accent-fill); }
 .connect h2 { margin: 0 0 6px; font: 700 34px/1.15 var(--hand); }
 .connect p.lead { margin: 0 0 20px; color: var(--muted); max-width: 34rem; }
-.connect .doodles { display: flex; gap: 6px; margin-bottom: 8px; }
-.connect .doodles img { width: 64px; height: 64px; }
-[data-theme="dark"] .connect .doodles img { background: #F7F3E8; border-radius: 48% 52% 46% 54%; padding: 4px; }
+.connect .scene { width: 250px; height: 100px; display: block; margin: 0 0 10px -6px; }
 .connect ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 14px; }
 .connect li { counter-increment: s; display: flex; align-items: center; gap: 14px; color: var(--muted); }
 .connect li::before { content: counter(s); flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 2.5px solid var(--ink);

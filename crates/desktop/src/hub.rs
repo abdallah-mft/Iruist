@@ -72,7 +72,8 @@ fn default_state() -> Map<String, Value> {
         "deviceId": null, "codec": "h264", "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
         "zoom": null, "torch": false, "ev": 0, "aeLock": false, "iso": 0, "shutter": 0,
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
-        "mic": true, "stealth": false, "presets": []
+        "flicker": "auto", "ois": true, "eis": false, "nr": "fast", "sharp": "fast",
+        "mic": true, "noise": true, "stealth": false, "presets": []
     });
     match v {
         Value::Object(m) => m,
@@ -289,6 +290,8 @@ pub fn router(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/", asset!("../web/phone.html", "text/html; charset=utf-8"))
         .route("/desk", get(desk_page))
+        .route("/bubble", get(bubble_page))
+        .route("/bubble.js", asset!("../web/bubble.js", "text/javascript"))
         .route("/app.css", asset!("../web/app.css", "text/css"))
         .route("/controls.js", asset!("../web/controls.js", "text/javascript"))
         .route("/phone.js", asset!("../web/phone.js", "text/javascript"))
@@ -296,8 +299,7 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/manifest.json", asset!("../web/manifest.json", "application/manifest+json"))
         .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
         .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
-        .route("/doodles/plug.svg", static_bytes!("../web/doodles/plug.svg", "image/svg+xml"))
-        .route("/doodles/laptop.svg", static_bytes!("../web/doodles/laptop.svg", "image/svg+xml"))
+        .route("/logo.svg", static_bytes!("../web/logo.svg", "image/svg+xml"))
         .route("/info", get(|State(h): State<Arc<Hub>>| async move { axum::Json(h.info()) }))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))
@@ -309,6 +311,14 @@ async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
         return (axum::http::StatusCode::FORBIDDEN, "The Iruist panel only opens on the PC running Iruist").into_response();
     }
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/desk.html"))
+        .into_response()
+}
+
+async fn bubble_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
+    if !addr.ip().is_loopback() {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/bubble.html"))
         .into_response()
 }
 

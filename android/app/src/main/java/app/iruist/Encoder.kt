@@ -23,6 +23,9 @@ class Encoder(
     bitrateKbps: Int,
     private val onFrame: (data: ByteArray, len: Int, key: Boolean, ptsUs: Long) -> Unit,
 ) {
+    /** Called on the encoder thread when the codec dies; the engine rebuilds the pipeline. */
+    @Volatile var onFatal: () -> Unit = {}
+
     private val thread = HandlerThread("encoder").apply { start() }
     private val codec: MediaCodec
     val inputSurface: Surface
@@ -41,7 +44,10 @@ class Encoder(
         codec.setCallback(object : MediaCodec.Callback() {
             override fun onInputBufferAvailable(c: MediaCodec, index: Int) {}
             override fun onOutputBufferAvailable(c: MediaCodec, index: Int, info: MediaCodec.BufferInfo) = output(c, index, info)
-            override fun onError(c: MediaCodec, e: MediaCodec.CodecException) { Log.w(TAG, "encoder error", e) }
+            override fun onError(c: MediaCodec, e: MediaCodec.CodecException) {
+                Log.w(TAG, "encoder error", e)
+                if (!e.isRecoverable && !e.isTransient) onFatal()
+            }
             override fun onOutputFormatChanged(c: MediaCodec, format: MediaFormat) {}
         }, Handler(thread.looper))
         configure(bitrateKbps)

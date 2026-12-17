@@ -6,13 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Iruist</title>
 <link rel="stylesheet" href="/app.css">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 </head>
 <body class="desk">
 <header class="deskbar">
-  <span class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/></svg>Iruist</span>
+  <span class="brand"><img src="/logo.svg" alt="" width="32" height="32">Iruist</span>
   <span id="phone" class="status"><span class="dot"></span><span class="txt">No phone</span></span>
   <span class="spacer"></span>
   <span id="mic" class="status"><span class="dot"></span><span class="txt">Mic</span></span>
+  <button id="bubble" class="btn" type="button" title="Floating camera bubble, always on top (also in the tray menu)"></button>
   <button id="theme" class="btn ghost" type="button" title="Switch dark and light theme"></button>
   <span id="tally" class="tally" title="Lights up while an app is using the Iruist camera"><span class="lamp"></span><span class="txt">Camera idle</span></span>
 </header>
@@ -26,7 +28,20 @@
       <div id="connect" class="connect">
         <div class="card">
           <div>
-            <div class="doodles"><img src="/doodles/plug.svg" alt=""><img src="/doodles/laptop.svg" alt=""></div>
+            <svg class="scene" viewBox="0 0 250 100" aria-hidden="true">
+              <path d="M18 12C25 10.6 40 10.8 47 12.4C52 13.4 54.4 16 54.2 21C54.6 40 54.6 62 54 80C53.8 85.6 51 88.4 45.6 88.6C38 89.2 27 89 20.4 88.4C15.2 88 13 85.2 13 80C12.6 62 12.8 40 13.2 21C13.4 15.8 14.8 12.8 18 12Z" fill="var(--accent-fill)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+              <rect x="19" y="22" width="29" height="52" rx="5" fill="#0B0F1D"/>
+              <circle cx="33.5" cy="17" r="2.4" fill="var(--ink)"/>
+              <circle cx="33.5" cy="46" r="9" fill="none" stroke="#FAE3AE" stroke-width="3.4"/>
+              <circle cx="33.5" cy="46" r="3.4" fill="#CFCAFF"/>
+              <path d="M66 38C72 44 72 56 66 62M76 30C86 40 86 60 76 70M86 22C100 36 100 64 86 78" fill="none" stroke="var(--ok)" stroke-width="3.6" stroke-linecap="round"/>
+              <path d="M112 16C140 14.6 190 15 226 16.4C231 16.8 233.6 19 233.6 24C234 38 233.8 52 233.2 64C233 69 230.6 71.4 225.6 71.6C190 72.4 140 72.2 113 71.4C108 71.2 105.6 68.8 105.6 64C105.2 52 105.4 38 105.8 24C106 18.8 108.2 16.4 112 16Z" fill="var(--surface)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
+              <rect x="114" y="24" width="111" height="40" rx="5" fill="var(--gold-fill)"/>
+              <circle cx="169.5" cy="40" r="9.5" fill="var(--accent)"/>
+              <path d="M154 62C156 53 162 49.6 169.5 49.6C177 49.6 183 53 185 62Z" fill="var(--accent)"/>
+              <circle cx="216" cy="31" r="3.6" fill="var(--red)" stroke="var(--ink)" stroke-width="1.6"/>
+              <path d="M160 72.4C161 78 160.4 82 158 86M179 72.4C178 78 178.6 82 181 86M146 87.6C158 86.6 182 86.8 193 87.8" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+            </svg>
             <h2>Connect <span class="mark">your phone</span></h2>
             <p class="lead">Phone and PC on the same Wi-Fi, or plugged in with USB debugging on.</p>
             <ol>

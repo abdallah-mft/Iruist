@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iruist bubble</title>
+<style>
+  @font-face { font-family: "Kalam"; src: url("/fonts/kalam-bold.ttf") format("truetype"); font-weight: 700; }
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font: 700 14px/1 "Kalam", "Segoe UI", sans-serif; }
+  /* The shape is centred in the window; everything outside it stays transparent and click-through-ish. */
+  .bub { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); overflow: hidden; background: #0B0F1D; cursor: grab; }
+  .bub.circle { border-radius: 50%; }
+  .bub.square { border-radius: 22%; }
+  .bub.wide { border-radius: 18px; }
+  .bub canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Hand-drawn ring in the app colors. */
+  .ring { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .ring path { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .wait { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #CFCAFF; padding: 16%; pointer-events: none; }
+  .wait img { width: 34%; display: block; margin: 0 auto 6px; }
+  .live { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #9CC7A4; border: 2px solid #0B0F1D; pointer-events: none; }
+  .bar { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border-radius: 16px; background: rgba(11, 15, 29, 0.82);
+    border: 2px solid #CFCAFF; opacity: 0; transition: opacity 140ms ease; pointer-events: none; }
+  body:hover .bar, .bar.show { opacity: 1; pointer-events: auto; }
+  .bar button { width: 30px; height: 30px; border: 0; border-radius: 10px; background: transparent; color: #ECEAF6; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .bar button:hover { background: #2F2B5E; }
+  .bar button.on { background: #FAE3AE; color: #0B0F1D; }
+  .bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .grip { position: absolute; width: 22px; height: 22px; cursor: nwse-resize; opacity: 0; transition: opacity 140ms ease; }
+  body:hover .grip { opacity: 1; }
+  .grip svg { width: 100%; height: 100%; fill: none; stroke: #CFCAFF; stroke-width: 2.4; stroke-linecap: round; }
+</style>
+</head>
+<body>
+<div class="bub circle" id="bub">
+  <canvas id="view"></canvas>
+  <div class="wait" id="wait"><div><img src="/logo.svg" alt="">Waiting for phone</div></div>
+</div>
+<svg class="ring" id="ring"><path id="ring1" stroke="#0B0F1D" stroke-width="5"/><path id="ring2" stroke="#CFCAFF" stroke-width="3"/></svg>
+<span class="live" id="live" hidden></span>
+<div class="bar" id="bar">
+  <button id="shape" title="Shape: circle, square or wide"></button>
+  <button id="smaller" title="Smaller"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="bigger" title="Bigger"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="mirror" title="Mirror this preview"><svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg></button>
+  <button id="close" title="Close the bubble"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</div>
+<div class="grip" id="grip" title="Drag to resize"><svg viewBox="0 0 22 22"><path d="M8 19L19 8M13 19l6-6M18 19l1-1"/></svg></div>
+<script type="module" src="/bubble.js"></script>
+</body>
+</html>

@@ -73,11 +73,26 @@ object Engine {
         if (::app.isInitialized) return
         app = context.applicationContext
         camera = CameraEngine(app, handler)
-        camera.onError = { msg -> _status.value = _status.value.copy(message = msg) }
+        camera.onError = { msg ->
+            _status.value = _status.value.copy(message = "$msg. Retrying")
+            scheduleRestart(2000)
+        }
         camera.onStarted = { _status.value = _status.value.copy(message = null); requestKeyframe() }
     }
 
     val lenses get() = camera.lenses
+
+    private var restartPending = false
+
+    /** Rebuilds camera + encoder after a failure (camera taken by another app, codec crash). */
+    private fun scheduleRestart(delayMs: Long) {
+        if (restartPending) return
+        restartPending = true
+        handler.postDelayed({
+            restartPending = false
+            if (started) startPipeline(fromState = true)
+        }, delayMs)
+    }
 
     // ---------- connection ----------
 
@@ -159,6 +174,7 @@ object Engine {
         if (!started) return
         fun changed(vararg ks: String) = ks.any { applied.opt(it)?.toString() != next.opt(it)?.toString() }
         val restart = changed("deviceId", "width", "height", "fps")
+        val micMode = changed("noise")
         val bitrate = changed("bitrate")
         val mic = changed("mic")
         applied = JSONObject(next.toString())
@@ -167,7 +183,8 @@ object Engine {
             return
         }
         if (bitrate) encoder?.setBitrate(next.optInt("bitrate", 8000))
-        if (mic) syncAudio()
+        if (micMode && audio.isRunning) audio.stop()
+        if (mic || micMode) syncAudio()
         camera.update(captureParams())
     }
 
@@ -187,6 +204,11 @@ object Engine {
             focusDiopters = s.optDouble("focusDistance", 0.0).toFloat(),
             awbMode = if (s.optString("wb") == "manual") CameraEngine.awbForKelvin(s.optInt("kelvin", 5500))
             else android.hardware.camera2.CameraMetadata.CONTROL_AWB_MODE_AUTO,
+            antibanding = CameraEngine.ANTIBANDING[s.optString("flicker", "auto")] ?: CameraEngine.ANTIBANDING.getValue("auto"),
+            ois = s.optBoolean("ois", true),
+            eis = s.optBoolean("eis", false),
+            noiseReduction = CameraEngine.QUALITY[s.optString("nr", "fast")] ?: 1,
+            edge = CameraEngine.QUALITY[s.optString("sharp", "fast")] ?: 1,
         )
     }
 
@@ -218,6 +240,7 @@ object Engine {
             null
         }
         val enc = encoder ?: return
+        enc.onFatal = { handler.post { scheduleRestart(500) } }
         started = true
         needKey = true
         val previousLens = applied.optString("deviceId")
@@ -231,7 +254,11 @@ object Engine {
         if (lens.id != previousLens) autoRotate(lens)
     }
 
-    private fun maxBitrate(m: Mode) = if (m.w >= 3840) 60_000 else 40_000
+    private fun maxBitrate(m: Mode) = when {
+        m.w >= 3840 -> if (m.fps > 30) 80_000 else 60_000
+        m.w >= 2560 -> 50_000
+        else -> if (m.fps > 30) 40_000 else 30_000
+    }
 
     private fun sendCaps(lens: Lens? = currentLens()) {
         val l = lens ?: return

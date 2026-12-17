@@ -51,6 +51,12 @@ data class CaptureParams(
     val focusManual: Boolean = false,
     val focusDiopters: Float = 0f,
     val awbMode: Int = CameraMetadata.CONTROL_AWB_MODE_AUTO,
+    /** CONTROL_AE_ANTIBANDING_MODE_*: stops flicker under 50/60 Hz lights. */
+    val antibanding: Int = CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_AUTO,
+    val ois: Boolean = true,
+    val eis: Boolean = false,
+    val noiseReduction: Int = CameraMetadata.NOISE_REDUCTION_MODE_FAST,
+    val edge: Int = CameraMetadata.EDGE_MODE_FAST,
 )
 
 class CameraEngine(private val ctx: Context, private val handler: Handler) {
@@ -120,13 +126,20 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
         val sizes = map.getOutputSizes(MediaCodec::class.java)?.toSet() ?: emptySet()
         val ranges = l.chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: emptyArray()
         return CANDIDATES.filter { m ->
-            Size(m.w, m.h) in sizes && ranges.any { it.upper == m.fps } && Encoder.supports(m.w, m.h, m.fps)
+            val size = Size(m.w, m.h)
+            val minFrame = runCatching { map.getOutputMinFrameDuration(MediaCodec::class.java, size) }.getOrDefault(0L)
+            size in sizes && ranges.any { it.upper >= m.fps } &&
+                (minFrame == 0L || minFrame <= 1_000_000_000L / m.fps + 500_000L) &&
+                Encoder.supports(m.w, m.h, m.fps)
         }
     }
 
     private fun fpsRange(l: Lens, fps: Int): Range<Int>? {
         val ranges = l.chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return null
-        return ranges.filter { it.upper == fps }.maxByOrNull { it.lower } ?: ranges.maxByOrNull { it.upper }
+        // Prefer a fixed rate (smooth video); else the closest range that reaches it.
+        return ranges.filter { it.upper == fps }.maxByOrNull { it.lower }
+            ?: ranges.filter { it.upper >= fps }.minByOrNull { it.upper }
+            ?: ranges.maxByOrNull { it.upper }
     }
 
     fun manualSensor(l: Lens): Boolean =
@@ -163,6 +176,24 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
             track.put("whiteBalanceMode", JSONArray().put("continuous").put("manual"))
             track.put("colorTemperature", JSONObject().put("min", 2800).put("max", 7500).put("step", 100))
         }
+        val ab = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES) ?: intArrayOf()
+        if (ab.size > 1) {
+            val names = JSONArray()
+            ab.forEach { m -> ANTIBANDING.entries.firstOrNull { it.value == m }?.let { names.put(it.key) } }
+            track.put("antibanding", names)
+        }
+        val ois = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: intArrayOf()
+        if (CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON in ois) track.put("ois", true)
+        val eis = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: intArrayOf()
+        if (CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in eis) track.put("eis", true)
+        val nr = c.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES) ?: intArrayOf()
+        if (nr.size > 1) track.put("noiseReduction", JSONArray().apply { nr.forEach { m -> QUALITY.entries.firstOrNull { it.value == m && it.key != "zsl" }?.let { put(it.key) } } })
+        val edge = c.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES) ?: intArrayOf()
+        if (edge.size > 1) track.put("edge", JSONArray().apply { edge.forEach { m -> QUALITY.entries.firstOrNull { it.value == m && it.key != "zsl" }?.let { put(it.key) } } })
+        // Diagnostics: what the sensor offers, so missing 60 fps can be explained.
+        track.put("fpsRanges", JSONArray().apply {
+            (c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: emptyArray()).forEach { put("${it.lower}-${it.upper}") }
+        })
         val devices = JSONArray()
         lenses.forEach { devices.put(JSONObject().put("id", it.id).put("label", it.label)) }
         val modes = JSONArray()
@@ -324,6 +355,22 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
             }
 
+            val ab = l.chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES) ?: intArrayOf()
+            if (p.antibanding in ab) b.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, p.antibanding)
+            val ois = l.chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION) ?: intArrayOf()
+            if (CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON in ois) {
+                b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+                    if (p.ois) CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON else CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF)
+            }
+            val eis = l.chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: intArrayOf()
+            if (p.eis && CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in eis) {
+                b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON)
+            }
+            val nr = l.chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES) ?: intArrayOf()
+            if (p.noiseReduction in nr) b.set(CaptureRequest.NOISE_REDUCTION_MODE, p.noiseReduction)
+            val edge = l.chars.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES) ?: intArrayOf()
+            if (p.edge in edge) b.set(CaptureRequest.EDGE_MODE, p.edge)
+
             val awb = l.chars.get(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES) ?: intArrayOf()
             b.set(CaptureRequest.CONTROL_AWB_MODE, if (p.awbMode in awb) p.awbMode else CameraMetadata.CONTROL_AWB_MODE_AUTO)
 
@@ -354,7 +401,16 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
 
     companion object {
         const val TAG = "IruistCamera"
-        val CANDIDATES = listOf(Mode(1280, 720, 30), Mode(1280, 720, 60), Mode(1920, 1080, 30), Mode(1920, 1080, 60), Mode(3840, 2160, 30))
+        val CANDIDATES = listOf(
+            Mode(1280, 720, 30), Mode(1280, 720, 60), Mode(1920, 1080, 30), Mode(1920, 1080, 60),
+            Mode(2560, 1440, 30), Mode(2560, 1440, 60), Mode(3840, 2160, 30), Mode(3840, 2160, 60),
+        )
+        val ANTIBANDING = mapOf(
+            "auto" to CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_AUTO, "50" to CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_50HZ,
+            "60" to CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_60HZ, "off" to CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_OFF,
+        )
+        /** Same numbering for NOISE_REDUCTION_MODE_* and EDGE_MODE_*. */
+        val QUALITY = mapOf("off" to 0, "fast" to 1, "hq" to 2, "zsl" to 4)
 
         /** Kelvin to the closest Camera2 white balance preset (keeps the color matrix correct). */
         fun awbForKelvin(k: Int): Int = listOf(

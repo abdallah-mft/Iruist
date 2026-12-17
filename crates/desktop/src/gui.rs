@@ -13,6 +13,90 @@ enum UserEvent {
     Tray(TrayIconEvent),
     Menu(MenuEvent),
     Show,
+    /// Message from the main panel page (`window.ipc.postMessage`).
+    Desk(String),
+    /// Message from the camera bubble page.
+    Bubble(String),
+}
+
+/// Where the bubble was and how big, kept between runs.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy)]
+struct BubbleSpot {
+    open: bool,
+    x: i32,
+    y: i32,
+    w: f64,
+    h: f64,
+}
+
+impl Default for BubbleSpot {
+    fn default() -> Self {
+        Self { open: false, x: 80, y: 80, w: 260.0, h: 260.0 }
+    }
+}
+
+fn spot_path() -> std::path::PathBuf {
+    crate::data_dir().join("bubble.json")
+}
+
+fn load_spot() -> BubbleSpot {
+    std::fs::read(spot_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save_spot(s: &BubbleSpot) {
+    if let Ok(b) = serde_json::to_vec(s) {
+        let _ = std::fs::write(spot_path(), b);
+    }
+}
+
+struct BubbleWin {
+    window: tao::window::Window,
+    _webview: wry::WebView,
+}
+
+fn open_bubble(
+    target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
+    proxy: tao::event_loop::EventLoopProxy<UserEvent>,
+    url: &str,
+    spot: &BubbleSpot,
+) -> anyhow::Result<BubbleWin> {
+    let mut b = WindowBuilder::new()
+        .with_title("Iruist camera bubble")
+        .with_decorations(false)
+        .with_transparent(true)
+        .with_always_on_top(true)
+        .with_resizable(true)
+        .with_min_inner_size(LogicalSize::new(130.0, 90.0))
+        .with_inner_size(LogicalSize::new(spot.w, spot.h))
+        .with_position(tao::dpi::PhysicalPosition::new(spot.x, spot.y))
+        .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok());
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::WindowBuilderExtWindows;
+        b = b.with_skip_taskbar(true);
+    }
+    let window = b.build(target)?;
+    // Keep it on screen if the monitor layout changed since last time.
+    if let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) {
+        let (mp, ms) = (m.position(), m.size());
+        let p = window.outer_position().unwrap_or_default();
+        let (w, h) = (window.outer_size().width as i32, window.outer_size().height as i32);
+        let x = p.x.clamp(mp.x, mp.x + ms.width as i32 - w.min(ms.width as i32));
+        let y = p.y.clamp(mp.y, mp.y + ms.height as i32 - h.min(ms.height as i32));
+        if (x, y) != (p.x, p.y) {
+            window.set_outer_position(tao::dpi::PhysicalPosition::new(x, y));
+        }
+    }
+    let webview = WebViewBuilder::new()
+        .with_url(url)
+        .with_transparent(true)
+        .with_background_color((0, 0, 0, 0))
+        .with_devtools(cfg!(debug_assertions))
+        .with_ipc_handler(move |req: wry::http::Request<String>| {
+            let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
+        })
+        .build(&window)?;
+    Ok(BubbleWin { window, _webview: webview })
 }
 
 /// Port used only to keep one Iruist running at a time.
@@ -33,38 +117,54 @@ pub fn claim_instance() -> Option<std::net::TcpListener> {
     }
 }
 
-/// 32x32 mark: graphite rounded square, white lens ring, red tally dot.
+/// App mark, drawn at any size: lavender tile with an ink outline, midnight
+/// lens with a gold ring and glint, sage signal dot. Same geometry as web/logo.svg.
 fn icon_rgba(size: u32) -> Vec<u8> {
-    let s = size as f32;
+    let k = size as f32 / 64.0;
     let mut px = vec![0u8; (size * size * 4) as usize];
+    // Coverage of a shape from its signed distance (in output pixels).
+    let cov = |d: f32| (0.5 - d).clamp(0.0, 1.0);
+    let over = |dst: &mut [u8], c: [u8; 3], a: f32| {
+        if a <= 0.0 {
+            return;
+        }
+        let da = dst[3] as f32 / 255.0;
+        let oa = a + da * (1.0 - a);
+        for i in 0..3 {
+            let v = (c[i] as f32 * a + dst[i] as f32 * da * (1.0 - a)) / oa.max(1e-6);
+            dst[i] = v as u8;
+        }
+        dst[3] = (oa * 255.0) as u8;
+    };
     for y in 0..size {
         for x in 0..size {
-            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (fx, fy) = ((x as f32 + 0.5) / k, (y as f32 + 0.5) / k);
             let i = ((y * size + x) * 4) as usize;
-            // Rounded square mask.
-            let r = s * 0.22;
-            let dx = (fx - s / 2.0).abs() - (s / 2.0 - r);
-            let dy = (fy - s / 2.0).abs() - (s / 2.0 - r);
-            let d = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() - r + dx.max(dy).min(0.0);
-            let a = (0.5 - d).clamp(0.0, 1.0);
-            if a <= 0.0 {
-                continue;
-            }
-            let mut c = [35u8, 35, 37];
-            let cd = ((fx - s * 0.46).powi(2) + (fy - s * 0.54).powi(2)).sqrt();
-            let ring = (1.0 - ((cd - s * 0.24).abs() - s * 0.05).clamp(0.0, 1.0)).clamp(0.0, 1.0);
-            let mix = |a: u8, b: u8, t: f32| (a as f32 + (b as f32 - a as f32) * t) as u8;
-            c = [mix(c[0], 237, ring), mix(c[1], 237, ring), mix(c[2], 237, ring)];
-            let td = ((fx - s * 0.79).powi(2) + (fy - s * 0.21).powi(2)).sqrt();
-            let tally = (s * 0.085 + 0.5 - td).clamp(0.0, 1.0);
-            c = [mix(c[0], 229, tally), mix(c[1], 72, tally), mix(c[2], 77, tally)];
-            px[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], (a * 255.0) as u8]);
+            let p = &mut px[i..i + 4];
+            let circle = |cx: f32, cy: f32, r: f32| (((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt() - r) * k;
+            // Rounded tile 4.5..59.5, radius 16.
+            let (hx, hy, r) = (27.5f32, 27.5f32, 16.0f32);
+            let qx = (fx - 32.0).abs() - (hx - r);
+            let qy = (fy - 32.0).abs() - (hy - r);
+            let tile = ((qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r) * k;
+            let stroke = (1.5 * k).max(0.8);
+            over(p, [11, 15, 29], cov(tile - stroke));
+            over(p, [207, 202, 255], cov(tile + stroke));
+            over(p, [11, 15, 29], cov(circle(30.0, 35.0, 17.0)));
+            let ring = circle(30.0, 35.0, 10.5).abs() - 2.25 * k;
+            over(p, [250, 227, 174], cov(ring));
+            over(p, [207, 202, 255], cov(circle(30.0, 35.0, 4.6)));
+            over(p, [255, 255, 255], cov(circle(25.4, 30.4, 2.3)));
+            over(p, [11, 15, 29], cov(circle(48.0, 16.5, 7.3)));
+            over(p, [156, 199, 164], cov(circle(48.0, 16.5, 6.0 - 1.3)));
         }
     }
     px
 }
 
-pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
+pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
+    let url = format!("{base}/desk");
+    let bubble_url = format!("{base}/bubble");
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let p0 = event_loop.create_proxy();
     std::thread::spawn(move || {
@@ -88,23 +188,39 @@ pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
         .with_min_inner_size(LogicalSize::new(880.0, 560.0))
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok())
         .build(&event_loop)?;
+    let p3 = event_loop.create_proxy();
     let _webview = WebViewBuilder::new()
         .with_url(url)
         .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
+        .with_ipc_handler(move |req: wry::http::Request<String>| {
+            let _ = p3.send_event(UserEvent::Desk(req.body().clone()));
+        })
         .build(&window)?;
+    let main_id = window.id();
+    let proxy = event_loop.create_proxy();
+    let mut spot = load_spot();
+    let mut bubble: Option<BubbleWin> = None;
 
     let menu = Menu::new();
     let show = MenuItem::new("Open Iruist", true, None);
+    let bub = MenuItem::new("Camera bubble", true, None);
     let quit = MenuItem::new("Quit", true, None);
-    menu.append_items(&[&show, &PredefinedMenuItem::separator(), &quit])?;
-    let (show_id, quit_id) = (show.id().clone(), quit.id().clone());
+    menu.append_items(&[&show, &bub, &PredefinedMenuItem::separator(), &quit])?;
+    let (show_id, bub_id, quit_id) = (show.id().clone(), bub.id().clone(), quit.id().clone());
     let mut tray: Option<TrayIcon> = None;
 
-    event_loop.run(move |event, _, flow| {
+    event_loop.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
+        let mut toggle_bubble = false;
         match event {
             Event::NewEvents(StartCause::Init) => {
+                if spot.open {
+                    match open_bubble(target, proxy.clone(), &bubble_url, &spot) {
+                        Ok(b) => bubble = Some(b),
+                        Err(e) => tracing::warn!("camera bubble: {e:#}"),
+                    }
+                }
                 tray = TrayIconBuilder::new()
                     .with_menu(Box::new(menu.clone()))
                     .with_menu_on_left_click(false)
@@ -113,13 +229,59 @@ pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
                     .build()
                     .ok();
             }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+            Event::WindowEvent { window_id, event: WindowEvent::CloseRequested, .. } if window_id == main_id => {
+                spot.open = bubble.is_some();
+                save_spot(&spot);
+                bubble.take();
                 tray.take();
                 *flow = ControlFlow::Exit;
             }
+            Event::WindowEvent { window_id, event, .. } if bubble.as_ref().is_some_and(|b| b.window.id() == window_id) => {
+                let b = bubble.as_ref().unwrap();
+                match event {
+                    WindowEvent::CloseRequested => toggle_bubble = true,
+                    WindowEvent::Moved(p) => {
+                        spot.x = p.x;
+                        spot.y = p.y;
+                    }
+                    WindowEvent::Resized(sz) => {
+                        let l = sz.to_logical::<f64>(b.window.scale_factor());
+                        spot.w = l.width;
+                        spot.h = l.height;
+                    }
+                    _ => {}
+                }
+            }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == quit_id => {
+                spot.open = bubble.is_some();
+                save_spot(&spot);
+                bubble.take();
                 tray.take();
                 *flow = ControlFlow::Exit;
+            }
+            Event::UserEvent(UserEvent::Menu(e)) if e.id == bub_id => toggle_bubble = true,
+            Event::UserEvent(UserEvent::Desk(m)) if m == "bubble" => toggle_bubble = true,
+            Event::UserEvent(UserEvent::Bubble(m)) => {
+                if let Some(b) = &bubble {
+                    let mut it = m.split(':');
+                    match it.next() {
+                        Some("drag") => {
+                            let _ = b.window.drag_window();
+                        }
+                        Some("resize") => {
+                            let _ = b.window.drag_resize_window(tao::window::ResizeDirection::SouthEast);
+                        }
+                        Some("size") => {
+                            let w = it.next().and_then(|v| v.parse::<f64>().ok());
+                            let h = it.next().and_then(|v| v.parse::<f64>().ok());
+                            if let (Some(w), Some(h)) = (w, h) {
+                                b.window.set_inner_size(LogicalSize::new(w.clamp(130.0, 2400.0), h.clamp(90.0, 1600.0)));
+                            }
+                        }
+                        Some("close") => toggle_bubble = true,
+                        _ => {}
+                    }
+                }
             }
             Event::UserEvent(UserEvent::Show) => {
                 window.set_visible(true);
@@ -142,5 +304,29 @@ pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
             }
             _ => {}
         }
+        if toggle_bubble {
+            if bubble.take().is_some() {
+                spot.open = false;
+            } else {
+                match open_bubble(target, proxy.clone(), &bubble_url, &spot) {
+                    Ok(b) => {
+                        bubble = Some(b);
+                        spot.open = true;
+                    }
+                    Err(e) => tracing::warn!("camera bubble: {e:#}"),
+                }
+            }
+            save_spot(&spot);
+        }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Writes the icon as raw RGBA to IRUIST_ICON_OUT for a visual check.
+    #[test]
+    fn icon_dump() {
+        let Ok(out) = std::env::var("IRUIST_ICON_OUT") else { return };
+        std::fs::write(out, super::icon_rgba(128)).unwrap();
+    }
 }
