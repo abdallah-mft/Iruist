@@ -54,16 +54,29 @@ pub fn spawn() {
             let rule = format!("tcp:{HTTP_PORT}");
             let app_rule = format!("tcp:{APP_PORT}");
             let mut ready: HashSet<String> = HashSet::new();
-            loop {
-                let devices: Vec<(String, String)> = adb(&adb_path, &["devices"])
-                    .unwrap_or_default()
-                    .lines()
-                    .skip(1)
-                    .filter_map(|l| {
-                        let mut it = l.split_whitespace();
-                        Some((it.next()?.to_string(), it.next()?.to_string()))
+            // `adb track-devices` reports plug/unplug as it happens, so no adb process is started
+            // every few seconds. A slow 30 s re-check repairs reverse rules lost some other way.
+            let (tx, rx) = std::sync::mpsc::channel::<Vec<(String, String)>>();
+            {
+                let adb_path = adb_path.clone();
+                std::thread::Builder::new()
+                    .name("adb-track".into())
+                    .spawn(move || loop {
+                        track_devices(&adb_path, &tx);
+                        if tx.send(list_devices(&adb_path)).is_err() {
+                            return;
+                        }
+                        std::thread::sleep(Duration::from_secs(3));
                     })
-                    .collect();
+                    .expect("spawn adb-track thread");
+            }
+            let mut devices: Vec<(String, String)> = Vec::new();
+            loop {
+                match rx.recv_timeout(Duration::from_secs(30)) {
+                    Ok(d) => devices = d,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(_) => return,
+                }
                 ready.retain(|s| devices.iter().any(|(d, st)| d == s && st == "device"));
                 for (serial, st) in &devices {
                     if st == "unauthorized" && !ready.contains(serial) {
@@ -98,8 +111,84 @@ pub fn spawn() {
                         }
                     }
                 }
-                std::thread::sleep(Duration::from_secs(2));
             }
         })
         .expect("spawn usb thread");
+}
+
+fn list_devices(adb_path: &PathBuf) -> Vec<(String, String)> {
+    adb(adb_path, &["devices"]).map(|o| parse_devices(&o, 1)).unwrap_or_default()
+}
+
+fn parse_devices(text: &str, skip: usize) -> Vec<(String, String)> {
+    text.lines()
+        .skip(skip)
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            Some((it.next()?.to_string(), it.next()?.to_string()))
+        })
+        .collect()
+}
+
+/// Runs `adb track-devices` until it ends, sending the device list on every change.
+/// Output is a stream of blocks: 4 hex digits (length) then that many bytes of `serial\tstate\n`.
+fn track_devices(adb_path: &PathBuf, tx: &std::sync::mpsc::Sender<Vec<(String, String)>>) {
+    use std::io::Read;
+    let mut cmd = Command::new(adb_path);
+    cmd.arg("track-devices").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let Ok(mut child) = cmd.spawn() else { return };
+    #[cfg(windows)]
+    end_with_app(&child);
+    let Some(mut out) = child.stdout.take() else { return };
+    loop {
+        let mut len = [0u8; 4];
+        if out.read_exact(&mut len).is_err() {
+            break;
+        }
+        let Some(n) = std::str::from_utf8(&len).ok().and_then(|h| usize::from_str_radix(h, 16).ok()) else { break };
+        let mut body = vec![0u8; n];
+        if out.read_exact(&mut body).is_err() {
+            break;
+        }
+        if tx.send(parse_devices(&String::from_utf8_lossy(&body), 0)).is_err() {
+            break;
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Put a child in a job that is closed when this app exits, so the child dies with it.
+/// Its own children (the adb server) may break away and keep running for other tools.
+#[cfg(windows)]
+fn end_with_app(child: &std::process::Child) {
+    use std::os::windows::io::AsRawHandle;
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::JobObjects::*;
+    static JOB: OnceLock<Option<isize>> = OnceLock::new();
+    let job = JOB.get_or_init(|| unsafe {
+        let job = CreateJobObjectW(None, None).ok()?;
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const _,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        )
+        .ok()?;
+        // The handle stays open for the life of the app; the OS closes it on exit.
+        Some(job.0 as isize)
+    });
+    if let Some(j) = job {
+        unsafe {
+            let _ = AssignProcessToJobObject(HANDLE(*j as _), HANDLE(child.as_raw_handle() as _));
+        }
+    }
 }

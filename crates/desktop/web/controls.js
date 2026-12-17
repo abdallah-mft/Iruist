@@ -478,6 +478,25 @@ export function fmtStats(s) {
  * Keeps only the newest frame, waits for keyframes after any gap, never builds latency.
  */
 /**
+ * Event-driven drawing: `draw(now)` runs on the next animation frame after `kick()`, and keeps
+ * running only while it returns true (an easing view). No busy 60 fps loop when idle.
+ * Also redraws ~2 s after the last kick, so "no video" overlays appear when frames stop.
+ */
+export function drawLoop(draw) {
+  let raf = 0, stale = 0;
+  const run = (now) => { raf = 0; if (draw(now)) kick(); };
+  const kick = () => {
+    if (!raf) raf = requestAnimationFrame(run);
+    clearTimeout(stale);
+    stale = setTimeout(() => { if (!raf) raf = requestAnimationFrame(run); }, 2100);
+  };
+  addEventListener('resize', kick);
+  document.addEventListener('visibilitychange', kick);
+  kick();
+  return kick;
+}
+
+/**
  * Pause this page's video while it is hidden (minimized window), resume with a fresh decoder.
  * The app also calls window.__iruistHidden(bool) from the native side, since a minimized
  * WebView does not always report document.hidden.
@@ -497,7 +516,8 @@ export function pauseWhenHidden(conn, video) {
   return () => { if (paused) conn.send({ t: 'video', on: false }); };
 }
 
-export function createVideo(conn) {
+/** `onFrame` runs for every decoded frame (pages redraw only then). */
+export function createVideo(conn, onFrame) {
   let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0;
   function reset() {
     if (decoder && decoder.state !== 'closed') { try { decoder.close(); } catch {} }
@@ -505,7 +525,7 @@ export function createVideo(conn) {
     waitingKey = true;
     if (!codec || !('VideoDecoder' in window)) return;
     const dec = new VideoDecoder({
-      output: (f) => { if (frame) frame.close(); frame = f; lastAt = performance.now(); },
+      output: (f) => { if (frame) frame.close(); frame = f; lastAt = performance.now(); onFrame && onFrame(); },
       error: () => { if (decoder === dec) setTimeout(() => { if (decoder === dec) { reset(); conn.send({ t: 'kf' }); } }, 100); },
     });
     try {
@@ -519,7 +539,7 @@ export function createVideo(conn) {
   return {
     setCodec(c) { if (c !== codec) { codec = c; reset(); } },
     reset,
-    clear() { if (frame) { frame.close(); frame = null; } },
+    clear() { if (frame) { frame.close(); frame = null; } onFrame && onFrame(); },
     get frame() { return frame; },
     get lastAt() { return lastAt; },
     push(buf) {

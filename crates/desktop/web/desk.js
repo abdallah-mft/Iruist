@@ -1,4 +1,4 @@
-import { pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
+import { drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
@@ -10,7 +10,7 @@ let phone = { on: false, link: null, name: null };
 
 const conn = connect('desk', { onText, onBin: (b) => video.push(b), onOpen: () => restatePause && restatePause(), onClose: () => setPhone(false) });
 let restatePause = null;
-const video = createVideo(conn);
+const video = createVideo(conn, () => kick());
 restatePause = pauseWhenHidden(conn, video);
 const panel = buildPanel($('#panel'), send, { role: 'desk' });
 attachGestures(canvas, () => state, (vp) => send(vp));
@@ -29,7 +29,7 @@ function send(patch) {
 
 function onText(m) {
   switch (m.t) {
-    case 'state': state = m.v; panel.update(state); break;
+    case 'state': state = m.v; panel.update(state); kick(); break;
     case 'caps': panel.update(null, m.v); break;
     case 'codec': video.setCodec(m.v); break;
     case 'phone': setPhone(m.connected, m.link); break;
@@ -49,6 +49,7 @@ function setStatus(el, text, kind) {
 
 function setPhone(on, link, name) {
   phone = { on, link: link || phone.link, name: name || phone.name };
+  kick();
   $('#connect').hidden = on;
   $('#panel').classList.toggle('off', !on);
   setStatus($('#phone'), on ? `${phone.name || 'Phone'} · ${phone.link || ''}` : 'No phone', on ? 'ok' : '');
@@ -57,24 +58,32 @@ function setPhone(on, link, name) {
 }
 
 let last = performance.now();
+let lastFrame = null, lastKey = '', lastW = 0, lastH = 0;
 function draw(now) {
-  requestAnimationFrame(draw);
-  if (document.hidden) return;
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const r = canvas.getBoundingClientRect();
-  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
-  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-  shownVp = easeVp(shownVp, clampVp(state), Math.min(0.1, (now - last) / 1000));
+  if (document.hidden) return false;
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const W = Math.max(1, Math.round(canvas.clientWidth * dpr)), H = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  const target = clampVp(state);
+  const moving = Math.abs(shownVp.ez - target.ez) + Math.abs(shownVp.cx - target.cx) + Math.abs(shownVp.cy - target.cy) > 1e-4;
   const frame = video.frame;
+  const stale = phone.on && !(frame && now - video.lastAt < 2000);
+  // Redraw only for a new frame, a moving view, a resize or a setting change.
+  const key = `${state.rot}|${state.mirror}|${state.flip}|${state.grid}|${stale}|${phone.on}`;
+  if (!moving && frame === lastFrame && key === lastKey && W === lastW && H === lastH) return false;
+  lastFrame = frame; lastKey = key; lastW = W; lastH = H;
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  shownVp = easeVp(shownVp, target, dt);
   drawView(ctx, frame, frame && frame.displayWidth, frame && frame.displayHeight, shownVp, orientationOf(state), W, H, state.grid);
-  $('#idle').hidden = !phone.on || (frame && now - video.lastAt < 2000);
+  $('#idle').hidden = !stale;
   $('#zoomtag').textContent = shownVp.ez.toFixed(1) + 'x';
   const crop = $('#crop').style, s = 1 / shownVp.ez;
   crop.left = `${(shownVp.cx - s / 2) * 100}%`; crop.top = `${(shownVp.cy - s / 2) * 100}%`;
   crop.width = `${s * 100}%`; crop.height = `${s * 100}%`;
+  return moving;
 }
-requestAnimationFrame(draw);
+const kick = drawLoop(draw);
 
 function renderStats(s) {
   if (s.connected && !phone.on) setPhone(true, s.link, s.phone);

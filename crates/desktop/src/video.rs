@@ -35,6 +35,8 @@ pub struct Shared {
     pub want_keyframe: std::sync::atomic::AtomicBool,
     /// Packets sent to the decode thread but not yet taken.
     pub queued: std::sync::atomic::AtomicUsize,
+    /// An app is reading the virtual camera. When none is, decoding and rendering stop (CPU idle).
+    pub vcam_active: std::sync::atomic::AtomicBool,
 }
 
 /// A decoded picture copied out of the decoder, handed to the render thread.
@@ -80,11 +82,25 @@ fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
     };
     let mut synced = false;
     let mut decode_ewma = 0.0f32;
+    let mut active = false;
     loop {
         let Ok(mut pkt) = rx.recv() else { return };
         shared.queued.fetch_sub(1, Ordering::Relaxed);
         loop {
-            if !synced && !pkt.keyframe {
+            // Nobody reads the virtual camera: skip the work, resync with a keyframe when someone does.
+            let now_active = shared.vcam_active.load(Ordering::Relaxed);
+            if now_active != active {
+                active = now_active;
+                synced = false;
+                if active {
+                    shared.want_keyframe.store(true, Ordering::Relaxed);
+                } else {
+                    shared.stats.lock().unwrap().decode_ms = 0.0;
+                }
+            }
+            if !active {
+                // nothing: packet dropped
+            } else if !synced && !pkt.keyframe {
                 shared.want_keyframe.store(true, Ordering::Relaxed);
             } else {
                 synced = true;
@@ -165,6 +181,7 @@ fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
     let mut last_render = Instant::now();
     let mut render_ewma = 0.0f32;
     let mut last_check = Instant::now() - std::time::Duration::from_secs(1);
+    let mut card: Option<Vec<u8>> = None;
     let (m, cv) = &*slot;
     loop {
         let planes = {
@@ -187,15 +204,22 @@ fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
         if last_check.elapsed().as_millis() >= 500 {
             last_check = Instant::now();
             if let Some(v) = &vcam {
-                shared.stats.lock().unwrap().vcam_in_use = v.is_connected();
+                let used = v.is_connected();
+                shared.stats.lock().unwrap().vcam_in_use = used;
+                shared.vcam_active.store(used, Ordering::Relaxed);
             }
         }
         let Some(p) = planes else {
             // No video for a while: show the Iruist card instead of a frozen picture.
             if let Some(v) = &vcam {
-                if last_render.elapsed().as_secs_f32() > 1.5 {
-                    placeholder(&mut out, out_w as usize, out_h as usize);
-                    v.send(&out);
+                if shared.vcam_active.load(Ordering::Relaxed) && last_render.elapsed().as_secs_f32() > 1.5 {
+                    // Drawn once, then reused.
+                    let card = card.get_or_insert_with(|| {
+                        let mut b = vec![0u8; out.len()];
+                        placeholder(&mut b, out_w as usize, out_h as usize);
+                        b
+                    });
+                    v.send(card);
                 }
             }
             continue;

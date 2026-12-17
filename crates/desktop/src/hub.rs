@@ -90,6 +90,7 @@ impl Hub {
             stats: Default::default(),
             want_keyframe: Default::default(),
             queued: Default::default(),
+            vcam_active: Default::default(),
         });
         let (video_tx, video_rx) = std::sync::mpsc::channel();
         {
@@ -253,7 +254,14 @@ async fn stats_loop(hub: Arc<Hub>) {
                 m.last_video.is_none_or(|t| now.duration_since(t) > Duration::from_secs(2)),
             )
         };
-        let d = *hub.shared.stats.lock().unwrap();
+        let mut d = *hub.shared.stats.lock().unwrap();
+        if !hub.shared.vcam_active.load(Ordering::Relaxed) {
+            // Not decoding on the PC: report the size the phone was asked to send.
+            let st = hub.state.lock().unwrap();
+            d.width = st.get("width").and_then(Value::as_u64).unwrap_or(0) as u32;
+            d.height = st.get("height").and_then(Value::as_u64).unwrap_or(0) as u32;
+            d.render_ms = 0.0;
+        }
         let (link, name) = match &*hub.phone.lock().unwrap() {
             Some(p) => (Some(p.link), Some(p.name.clone())),
             None => (None, None),

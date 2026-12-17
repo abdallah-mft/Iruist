@@ -299,6 +299,9 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
     }
 
     fun update(p: CaptureParams) {
+        // ePTZ pan/zoom is done on the PC and arrives up to 60 times a second: rebuilding the
+        // repeating request for those makes some HALs (MediaTek) drop frames or reset 3A.
+        if (p == params) return
         params = p
         repeat()
     }

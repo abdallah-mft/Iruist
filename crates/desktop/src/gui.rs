@@ -7,6 +7,7 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Icon as WindowIcon, WindowBuilder};
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+use wry::WebViewBuilderExtWindows;
 use wry::WebViewBuilder;
 
 enum UserEvent {
@@ -37,7 +38,20 @@ impl Default for BubbleSpot {
     }
 }
 
-/// Cut the bubble window to its shape so nothing shows around the video.
+/// WebView2 flags (all webviews of the app must share them). Measured: ~90 MB less RAM, mostly
+/// in the GPU process. Canvas video drawing stays GPU accelerated; only page raster is on CPU,
+/// which for this UI is tiny. The first entry keeps wry's defaults.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --force-gpu-mem-available-mb=96 --disable-gpu-rasterization --renderer-process-limit=1 \
+     --disable-background-networking";
+
+/// Smallest and largest bubble side, logical px. Largest is also capped to 80% of the screen height.
+const BUBBLE_MIN: f64 = 120.0;
+const BUBBLE_MAX: f64 = 640.0;
+
+/// The page draws the smooth (antialiased) shape on a transparent window. The window region is
+/// cut a few pixels outside that shape so clicks beside it reach the window underneath; its
+/// jagged edge lies where the window is already fully transparent, so it never shows.
 #[cfg(windows)]
 fn clip_bubble(window: &tao::window::Window, shape: &str) {
     use tao::platform::windows::WindowExtWindows;
@@ -48,18 +62,14 @@ fn clip_bubble(window: &tao::window::Window, shape: &str) {
     if w < 2 || h < 2 {
         return;
     }
+    let m = (2.0 * window.scale_factor()).round() as i32;
     let hwnd = HWND(window.hwnd() as _);
     unsafe {
-        let rgn = match shape {
-            "square" => {
-                let r = (w.min(h) as f32 * 0.36) as i32;
-                CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
-            }
-            "wide" => {
-                let r = (32.0 * window.scale_factor()) as i32;
-                CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
-            }
-            _ => CreateEllipticRgn(0, 0, w + 1, h + 1),
+        let rgn = if shape == "square" {
+            let r = (w.min(h) as f32 * 0.44) as i32 + 2 * m;
+            CreateRoundRectRgn(-m, -m, w + m + 1, h + m + 1, r, r)
+        } else {
+            CreateEllipticRgn(-m, -m, w + m + 1, h + m + 1)
         };
         // The system owns the region after this call.
         let _ = SetWindowRgn(hwnd, Some(rgn), true);
@@ -68,6 +78,35 @@ fn clip_bubble(window: &tao::window::Window, shape: &str) {
 
 #[cfg(not(windows))]
 fn clip_bubble(_: &tao::window::Window, _: &str) {}
+
+/// Resize the bubble to `side` logical px (square), keeping its center where it is.
+fn scale_bubble(window: &tao::window::Window, side: f64) {
+    let sf = window.scale_factor();
+    let mut max = BUBBLE_MAX;
+    if let Some(m) = window.current_monitor() {
+        max = max.min(m.size().height as f64 / sf * 0.8);
+    }
+    let side = (side.clamp(BUBBLE_MIN, max.max(BUBBLE_MIN)) * sf).round() as i32;
+    let pos = window.outer_position().unwrap_or_default();
+    let cur = window.outer_size();
+    let cx = pos.x + cur.width as i32 / 2;
+    let cy = pos.y + cur.height as i32 / 2;
+    #[cfg(windows)]
+    {
+        use tao::platform::windows::WindowExtWindows;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+        // One call moves and resizes together, so the bubble does not jump while scaling.
+        unsafe {
+            let _ = SetWindowPos(HWND(window.hwnd() as _), None, cx - side / 2, cy - side / 2, side, side, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        window.set_outer_position(tao::dpi::PhysicalPosition::new(cx - side / 2, cy - side / 2));
+        window.set_inner_size(tao::dpi::PhysicalSize::new(side as u32, side as u32));
+    }
+}
 
 fn spot_path() -> std::path::PathBuf {
     crate::data_dir().join("bubble.json")
@@ -102,10 +141,11 @@ fn open_bubble(
     let mut b = WindowBuilder::new()
         .with_title("Iruist camera bubble")
         .with_decorations(false)
+        .with_transparent(true)
         .with_always_on_top(true)
-        .with_resizable(true)
-        .with_min_inner_size(LogicalSize::new(120.0, 68.0))
-        .with_inner_size(LogicalSize::new(spot.w, spot.h))
+        .with_resizable(false)
+        .with_min_inner_size(LogicalSize::new(BUBBLE_MIN, BUBBLE_MIN))
+        .with_inner_size(LogicalSize::new(spot.w.clamp(BUBBLE_MIN, BUBBLE_MAX), spot.w.clamp(BUBBLE_MIN, BUBBLE_MAX)))
         .with_position(tao::dpi::PhysicalPosition::new(spot.x, spot.y))
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok());
     #[cfg(windows)]
@@ -127,8 +167,10 @@ fn open_bubble(
     }
     clip_bubble(&window, &spot.shape);
     let webview = WebViewBuilder::new()
+        .with_additional_browser_args(BROWSER_ARGS)
         .with_url(url)
-        .with_background_color((0, 0, 0, 255))
+        .with_transparent(true)
+        .with_background_color((0, 0, 0, 0))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
@@ -228,6 +270,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
         .build(&event_loop)?;
     let p3 = event_loop.create_proxy();
     let webview = WebViewBuilder::new()
+        .with_additional_browser_args(BROWSER_ARGS)
         .with_url(url)
         .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
@@ -320,30 +363,14 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                         Some("drag") => {
                             let _ = b.window.drag_window();
                         }
-                        Some("resize") => {
-                            use tao::window::ResizeDirection as D;
-                            let d = match it.next() {
-                                Some("N") => D::North,
-                                Some("S") => D::South,
-                                Some("E") => D::East,
-                                Some("W") => D::West,
-                                Some("NE") => D::NorthEast,
-                                Some("NW") => D::NorthWest,
-                                Some("SW") => D::SouthWest,
-                                _ => D::SouthEast,
-                            };
-                            let _ = b.window.drag_resize_window(d);
-                        }
                         Some("shape") => {
-                            spot.shape = it.next().unwrap_or("circle").to_string();
+                            spot.shape = if it.next() == Some("square") { "square" } else { "circle" }.to_string();
                             clip_bubble(&b.window, &spot.shape);
                             save_spot(&spot);
                         }
-                        Some("size") => {
-                            let w = it.next().and_then(|v| v.parse::<f64>().ok());
-                            let h = it.next().and_then(|v| v.parse::<f64>().ok());
-                            if let (Some(w), Some(h)) = (w, h) {
-                                b.window.set_inner_size(LogicalSize::new(w.clamp(120.0, 2400.0), h.clamp(68.0, 1600.0)));
+                        Some("scale") => {
+                            if let Some(side) = it.next().and_then(|v| v.parse::<f64>().ok()) {
+                                scale_bubble(&b.window, side);
                             }
                         }
                         Some("close") => toggle_bubble = true,
