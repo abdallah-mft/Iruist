@@ -125,7 +125,9 @@ object Engine {
     private fun handleMessage(m: JSONObject) {
         when (m.optString("t")) {
             "state" -> m.optJSONObject("v")?.let { applyState(it, remote = true) }
-            "kf" -> { needKey = true; requestKeyframe() }
+            // Keep sending frames: dropping them here breaks the reference chain and the
+            // receiver would fail again and ask for another keyframe (a stutter loop).
+            "kf" -> requestKeyframe()
             "stats" -> _stats.value = m.optJSONObject("v")
         }
     }

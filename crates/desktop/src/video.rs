@@ -94,8 +94,14 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
                     }
                     Ok(None) => {}
                     Err(e) => {
-                        tracing::debug!("decode error: {e}");
-                        shared.stats.lock().unwrap().errors += 1;
+                        let n = {
+                            let mut st = shared.stats.lock().unwrap();
+                            st.errors += 1;
+                            st.errors
+                        };
+                        if n <= 5 || n % 100 == 0 {
+                            tracing::warn!(n, key = pkt.keyframe, bytes = pkt.data.len(), "decode error: {e}");
+                        }
                         synced = false;
                         dec = Decoder::new().expect("openh264 decoder");
                         shared.want_keyframe.store(true, Ordering::Relaxed);
