@@ -97,13 +97,17 @@ fn main() -> anyhow::Result<()> {
     if headless {
         return rt.block_on(serve(args, true));
     }
+    // Already running (maybe hidden in the tray): bring that window up and exit.
+    let Some(instance) = gui::claim_instance() else {
+        return Ok(());
+    };
     std::thread::spawn(move || {
         if let Err(e) = rt.block_on(serve(args, false)) {
             tracing::error!("server stopped: {e:#}");
             std::process::exit(1);
         }
     });
-    gui::run(format!("http://127.0.0.1:{HTTP_PORT}/desk"))
+    gui::run(format!("http://127.0.0.1:{HTTP_PORT}/desk"), instance)
 }
 
 /// Console when headless or debug; otherwise a log file next to the settings.

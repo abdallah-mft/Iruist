@@ -12,6 +12,25 @@ use wry::WebViewBuilder;
 enum UserEvent {
     Tray(TrayIconEvent),
     Menu(MenuEvent),
+    Show,
+}
+
+/// Port used only to keep one Iruist running at a time.
+const INSTANCE_PORT: u16 = 47823;
+
+/// Claims the single-instance lock. If Iruist is already running, asks it to
+/// show its window and returns None so this process can exit.
+pub fn claim_instance() -> Option<std::net::TcpListener> {
+    match std::net::TcpListener::bind(("127.0.0.1", INSTANCE_PORT)) {
+        Ok(l) => Some(l),
+        Err(_) => {
+            let _ = std::net::TcpStream::connect_timeout(
+                &([127, 0, 0, 1], INSTANCE_PORT).into(),
+                std::time::Duration::from_millis(500),
+            );
+            None
+        }
+    }
 }
 
 /// 32x32 mark: graphite rounded square, white lens ring, red tally dot.
@@ -45,8 +64,15 @@ fn icon_rgba(size: u32) -> Vec<u8> {
     px
 }
 
-pub fn run(url: String) -> anyhow::Result<()> {
+pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    let p0 = event_loop.create_proxy();
+    std::thread::spawn(move || {
+        for conn in instance.incoming() {
+            drop(conn);
+            let _ = p0.send_event(UserEvent::Show);
+        }
+    });
     let p1 = event_loop.create_proxy();
     TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
         let _ = p1.send_event(UserEvent::Tray(e));
@@ -91,6 +117,11 @@ pub fn run(url: String) -> anyhow::Result<()> {
             Event::UserEvent(UserEvent::Menu(e)) if e.id == quit_id => {
                 tray.take();
                 *flow = ControlFlow::Exit;
+            }
+            Event::UserEvent(UserEvent::Show) => {
+                window.set_visible(true);
+                window.set_minimized(false);
+                window.set_focus();
             }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == show_id => {
                 window.set_visible(true);
