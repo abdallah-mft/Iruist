@@ -49,30 +49,22 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 const BUBBLE_MIN: f64 = 120.0;
 const BUBBLE_MAX: f64 = 640.0;
 
-/// The page draws the smooth (antialiased) shape on a transparent window. The window region is
-/// cut a few pixels outside that shape so clicks beside it reach the window underneath; its
-/// jagged edge lies where the window is already fully transparent, so it never shows.
+/// The page draws the smooth (antialiased) shape on a transparent window. No window region:
+/// a region's hard edge left light fringes beside the circle. Windows 11's 1 px border and
+/// rounded corners are turned off so nothing shows around the shape.
 #[cfg(windows)]
-fn clip_bubble(window: &tao::window::Window, shape: &str) {
+fn clip_bubble(window: &tao::window::Window, _shape: &str) {
     use tao::platform::windows::WindowExtWindows;
     use windows::Win32::Foundation::HWND;
-    use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, CreateRoundRectRgn, SetWindowRgn};
-    let sz = window.outer_size();
-    let (w, h) = (sz.width as i32, sz.height as i32);
-    if w < 2 || h < 2 {
-        return;
-    }
-    let m = (2.0 * window.scale_factor()).round() as i32;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_COLOR_NONE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    };
     let hwnd = HWND(window.hwnd() as _);
     unsafe {
-        let rgn = if shape == "square" {
-            let r = (w.min(h) as f32 * 0.44) as i32 + 2 * m;
-            CreateRoundRectRgn(-m, -m, w + m + 1, h + m + 1, r, r)
-        } else {
-            CreateEllipticRgn(-m, -m, w + m + 1, h + m + 1)
-        };
-        // The system owns the region after this call.
-        let _ = SetWindowRgn(hwnd, Some(rgn), true);
+        let none = DWMWA_COLOR_NONE;
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &none as *const _ as _, 4);
+        let corner = DWMWCP_DONOTROUND;
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as _, 4);
     }
 }
 

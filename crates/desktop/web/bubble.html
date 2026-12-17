@@ -6,8 +6,9 @@
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font: 13px/1 "Segoe UI", system-ui, sans-serif; }
   /* The window is transparent; this clipped box is the bubble, with smooth (antialiased) edges. */
-  .bub { position: absolute; inset: 1px; overflow: hidden; background: #000; border-radius: 50%; cursor: move; }
-  .bub.square { border-radius: 22%; }
+  /* The shape is cut inside the canvas (antialiased clip); no CSS clipping, which leaks
+     light fringes on composited layers. */
+  .bub { position: absolute; inset: 0; cursor: move; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .idle { position: absolute; inset: 0; display: grid; place-items: center; color: #8A88A0; pointer-events: none; }
   [hidden] { display: none !important; }

@@ -4,7 +4,7 @@
 import { drawLoop, pauseWhenHidden, connect, createVideo, drawView, easeVp, clampVp, orientationOf } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
-const bub = $('#bub'), canvas = $('#view'), ctx = canvas.getContext('2d', { alpha: false });
+const bub = $('#bub'), canvas = $('#view'), ctx = canvas.getContext('2d', { alpha: true });
 const ipc = (m) => { try { window.ipc.postMessage(m); } catch {} };
 
 let shape = localStorage.bubbleShape === 'square' ? 'square' : 'circle';
@@ -25,13 +25,14 @@ const conn = connect('desk', {
   onClose: () => { video.clear(); dirty = true; },
 });
 let restatePause = null;
-const video = createVideo(conn, () => kick());
+const video = createVideo(conn, () => kick && kick());
 restatePause = pauseWhenHidden(conn, video);
 
 // ---------- shape ----------
 
 function applyShape() {
-  bub.classList.toggle('square', shape === 'square');
+  dirty = true;
+  if (kick) kick();
   $('#shape').innerHTML = shape === 'square'
     ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>'
     : '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>';
@@ -97,10 +98,19 @@ function draw(now) {
   shown = easeVp(shown, target, dt);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const o = orientationOf(state);
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  const pad = 1.5 * dpr; // keep the edge off the window border
+  if (shape === 'square') ctx.roundRect(pad, pad, W - 2 * pad, H - 2 * pad, (Math.min(W, H) - 2 * pad) * 0.22);
+  else ctx.ellipse(W / 2, H / 2, W / 2 - pad, H / 2 - pad, 0, 0, Math.PI * 2);
+  ctx.clip();
   drawView(ctx, fresh ? f : null, f && f.displayWidth, f && f.displayHeight, shown, { ...o, mirror: o.mirror !== mirror }, W, H, false);
+  ctx.restore();
   $('#idle').hidden = fresh;
   return moving;
 }
 
+let kick = null;
+kick = drawLoop(draw);
 applyShape();
-const kick = drawLoop(draw);
