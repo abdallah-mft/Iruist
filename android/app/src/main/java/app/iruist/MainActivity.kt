@@ -63,15 +63,17 @@ class MainActivity : ComponentActivity() {
         // Auto-connect: USB launch from the PC, or the PC used last time.
         lifecycleScope.launch {
             discovery.hosts.collectLatest { hosts ->
-                if (autoTried || !hasCamera.value || Engine.status.value.phase != Phase.Idle) return@collectLatest
+                if (!hasCamera.value) return@collectLatest
                 val usb = hosts.firstOrNull { it.usb }
-                val last = prefs.getString("last", null)
-                val pick = when {
-                    autoUsb && usb != null -> usb
-                    usb != null && last == "usb" -> usb
-                    else -> hosts.firstOrNull { !it.usb && it.address == last }
+                val current = Engine.status.value
+                // USB beats Wi-Fi: lower latency, no dropouts. Switch as soon as the cable tunnel is up.
+                if (usb != null && current.host?.usb != true) {
+                    connect(usb)
+                    return@collectLatest
                 }
-                if (pick != null) { autoTried = true; connect(pick) }
+                if (autoTried || current.phase != Phase.Idle) return@collectLatest
+                val last = prefs.getString("last", null)
+                hosts.firstOrNull { !it.usb && it.address == last }?.let { autoTried = true; connect(it) }
             }
         }
         // Brightness follows black-screen mode: pixels off and backlight at minimum.
@@ -88,7 +90,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("usb", false)) {
             autoUsb = true
-            autoTried = false
+            discovery.hosts.value.firstOrNull { it.usb }?.let { if (Engine.status.value.host?.usb != true) connect(it) }
         }
     }
 
