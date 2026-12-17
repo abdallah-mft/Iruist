@@ -228,7 +228,7 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
-const fmtShutter = (v) => { const s = v * 1e-4; return s >= 0.5 ? `${s.toFixed(1)}s` : `1/${Math.round(1 / s)}`; };
+const fmtShutter = (v) => { if (!(v > 0)) return 'Auto'; const s = v * 1e-4; return s >= 0.5 ? `${s.toFixed(1)}s` : `1/${Math.round(1 / s)}`; };
 const fill = (input) => {
   const min = +input.min, max = +input.max;
   input.style.setProperty('--p', `${max > min ? ((+input.value - min) / (max - min)) * 100 : 0}%`);
@@ -344,7 +344,7 @@ export function buildPanel(root, send, { role }) {
     if (t.exposureMode && t.exposureMode.includes('manual')) ex.push(toggle('aeLock', 'Lock exposure'));
     if (t.iso) {
       ex.push(toggle('iso', 'Auto ISO', (on) => send({ iso: on ? 0 : Math.round(Math.sqrt(t.iso.min * t.iso.max)) })));
-      ex.push(slider('iso', 'ISO', Math.max(1, t.iso.min), t.iso.max, 1, (v) => Math.round(v), { log: true }));
+      ex.push(slider('iso', 'ISO', Math.max(1, t.iso.min), t.iso.max, 1, (v) => (v > 0 ? Math.round(v) : 'Auto'), { log: true }));
     }
     if (t.exposureTime) {
       ex.push(toggle('shutter', 'Auto shutter', (on) => send({ shutter: on ? 0 : Math.min(t.exposureTime.max, 333) })));
