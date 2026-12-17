@@ -8,34 +8,47 @@
 </head>
 <body class="desk">
 <header class="deskbar">
-  <strong class="brand">Iruist</strong>
-  <span id="phone-pill" class="pill warn">No phone</span>
-  <span id="vcam-pill" class="pill">Camera</span>
-  <span id="mic-pill" class="pill">Mic</span>
+  <span class="brand"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/></svg>Iruist</span>
+  <span id="phone" class="status"><span class="dot"></span><span class="txt">No phone</span></span>
   <span class="spacer"></span>
-  <span id="stats" class="stats"></span>
+  <span id="mic" class="status"><span class="dot"></span><span class="txt">Mic</span></span>
+  <span id="tally" class="tally" title="Lights up while an app is using the Iruist camera"><span class="lamp"></span><span class="txt">Camera idle</span></span>
 </header>
 <main class="deskmain">
-  <div class="stage">
-    <div class="preview-wrap">
-      <canvas id="view"></canvas>
+  <section class="stage">
+    <div class="finder" id="finder">
+      <canvas id="view" aria-label="Camera preview"></canvas>
+      <div class="marks"><i></i><i></i><i></i><i></i></div>
+      <span class="zoomtag" id="zoomtag">1.0x</span>
+      <div class="idle" id="idle" hidden>Waiting for video</div>
       <div id="connect" class="connect">
-        <h2>Connect your phone</h2>
-        <div class="connect-grid">
-          <img id="qr" alt="QR code" src="/qr.svg">
+        <div>
+          <h2>Connect your phone</h2>
+          <p class="lead">Run the Iruist app on your phone, or open the link in Chrome. Phone and PC on the same Wi-Fi, or plugged in with USB debugging on.</p>
           <ol>
-            <li>Phone and PC on the same Wi-Fi.</li>
-            <li>Scan the QR code, open it in <b>Chrome</b>.</li>
-            <li>Tap <i>Advanced → Proceed</i> on the certificate warning (first time only).</li>
-            <li>Tap <b>Start camera</b>.</li>
+            <li><span>Open <b>Iruist</b> on the phone. It finds this PC by itself</span></li>
+            <li><span>No app? Scan the code and open it in <b>Chrome</b>, then tap <b>Advanced → Proceed</b> once</span></li>
+            <li><span>USB: plug in, allow USB debugging. Chrome opens on the phone automatically</span></li>
           </ol>
         </div>
-        <p class="hint">Or type: <code id="url"></code></p>
-        <p class="hint">USB: <code>adb reverse tcp:47821 tcp:47821</code>, then open <code>http://localhost:47821</code> on the phone.</p>
+        <div class="qr"><img id="qr" alt="QR code for the phone link" src="/qr.svg"><code id="url"></code></div>
       </div>
     </div>
-    <div class="detail" id="detail"></div>
-  </div>
+    <div class="under">
+      <div class="readout" id="readout">
+        <div><span>Resolution</span><b id="r-res" class="dim">—</b></div>
+        <div><span>Frame rate</span><b id="r-fps" class="dim">—</b></div>
+        <div><span>Bitrate</span><b id="r-rate" class="dim">—</b></div>
+        <div><span>Latency</span><b id="r-lat" class="dim">—</b></div>
+        <div><span>Link</span><b id="r-link" class="dim">—</b></div>
+        <div><span>Phone</span><b id="r-batt" class="dim">—</b></div>
+      </div>
+      <div class="framing">
+        <div class="map" title="Framing within the full sensor"><span class="cross"></span><span class="crop" id="crop"></span></div>
+        <button class="btn" id="recenter" type="button"></button>
+      </div>
+    </div>
+  </section>
   <aside class="side"><div id="panel" class="panel"></div></aside>
 </main>
 <script type="module" src="/desk.js"></script>

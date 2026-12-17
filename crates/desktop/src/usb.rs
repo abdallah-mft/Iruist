@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use crate::HTTP_PORT;
+use crate::{APP_PORT, HTTP_PORT};
 
 fn find_adb() -> Option<PathBuf> {
     let mut c = Vec::new();
@@ -52,6 +52,7 @@ pub fn spawn() {
             };
             tracing::info!("USB mode: watching for phones via {}", adb_path.display());
             let rule = format!("tcp:{HTTP_PORT}");
+            let app_rule = format!("tcp:{APP_PORT}");
             let mut ready: HashSet<String> = HashSet::new();
             loop {
                 let devices: Vec<(String, String)> = adb(&adb_path, &["devices"])
@@ -73,19 +74,28 @@ pub fn spawn() {
                         continue;
                     }
                     let list = adb(&adb_path, &["-s", serial, "reverse", "--list"]).unwrap_or_default();
-                    if list.contains(&rule) && ready.contains(serial) {
+                    if list.contains(&rule) && list.contains(&app_rule) && ready.contains(serial) {
                         continue;
                     }
-                    if adb(&adb_path, &["-s", serial, "reverse", &rule, &rule]).is_none() {
+                    if adb(&adb_path, &["-s", serial, "reverse", &rule, &rule]).is_none()
+                        || adb(&adb_path, &["-s", serial, "reverse", &app_rule, &app_rule]).is_none()
+                    {
                         continue;
                     }
                     if ready.insert(serial.clone()) {
-                        tracing::info!("phone {serial} on USB: opening Chrome");
-                        let url = format!("http://localhost:{HTTP_PORT}/");
-                        let _ = adb(
-                            &adb_path,
-                            &["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &url, "com.android.chrome"],
-                        );
+                        let has_app = adb(&adb_path, &["-s", serial, "shell", "pm", "list", "packages", "app.iruist"])
+                            .is_some_and(|o| o.contains("package:app.iruist"));
+                        if has_app {
+                            tracing::info!("phone {serial} on USB: starting the Iruist app");
+                            let _ = adb(&adb_path, &["-s", serial, "shell", "am", "start", "-n", "app.iruist/.MainActivity", "--ez", "usb", "true"]);
+                        } else {
+                            tracing::info!("phone {serial} on USB: opening Chrome");
+                            let url = format!("http://localhost:{HTTP_PORT}/");
+                            let _ = adb(
+                                &adb_path,
+                                &["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &url, "com.android.chrome"],
+                            );
+                        }
                     }
                 }
                 std::thread::sleep(Duration::from_secs(2));

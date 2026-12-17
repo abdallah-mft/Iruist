@@ -2,7 +2,10 @@
 //! PCM over WebSocket, feeds the virtual camera / mic, and hosts the
 //! desktop control panel at http://127.0.0.1:47821.
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod audio;
+mod gui;
 mod hub;
 mod render;
 mod usb;
@@ -16,6 +19,8 @@ use anyhow::Context;
 
 pub const HTTPS_PORT: u16 = 47820;
 pub const HTTP_PORT: u16 = 47821;
+/// Native app port: phone role only, plain WebSocket.
+pub const APP_PORT: u16 = 47822;
 
 fn data_dir() -> PathBuf {
     let d = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("Iruist");
@@ -58,28 +63,68 @@ fn load_or_create_cert(ips: &[IpAddr]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     Ok((c, k))
 }
 
+/// Announce `_iruist._tcp` so the phone app finds this PC without an IP.
+fn advertise(ips: &[IpAddr]) -> Option<mdns_sd::ServiceDaemon> {
+    let mdns = mdns_sd::ServiceDaemon::new().ok()?;
+    let host = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "iruist-pc".into());
+    let props = [("name", host.as_str()), ("v", env!("CARGO_PKG_VERSION"))];
+    let info = mdns_sd::ServiceInfo::new(
+        "_iruist._tcp.local.",
+        &host,
+        &format!("{}.local.", host.replace(' ', "-")),
+        ips,
+        APP_PORT,
+        &props[..],
+    )
+    .ok()?;
+    match mdns.register(info) {
+        Ok(()) => tracing::info!("mDNS: advertising {host} on port {APP_PORT}"),
+        Err(e) => tracing::warn!("mDNS failed: {e}"),
+    }
+    Some(mdns)
+}
+
 fn parse_size(s: &str) -> Option<(u32, u32)> {
     let (w, h) = s.split_once('x')?;
     Some((w.parse().ok()?, h.parse().ok()?))
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
-        .init();
+fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let headless = args.iter().any(|a| a == "--headless");
+    init_logging(headless);
+    let rt = tokio::runtime::Runtime::new()?;
+    if headless {
+        return rt.block_on(serve(args, true));
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = rt.block_on(serve(args, false)) {
+            tracing::error!("server stopped: {e:#}");
+            std::process::exit(1);
+        }
+    });
+    gui::run(format!("http://127.0.0.1:{HTTP_PORT}/desk"))
+}
+
+/// Console when headless or debug; otherwise a log file next to the settings.
+fn init_logging(console: bool) {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+    if console || cfg!(debug_assertions) {
+        tracing_subscriber::fmt().with_env_filter(filter).init();
+    } else if let Ok(f) = std::fs::File::create(data_dir().join("iruist.log")) {
+        tracing_subscriber::fmt().with_env_filter(filter).with_ansi(false).with_writer(std::sync::Mutex::new(f)).init();
+    }
+}
+
+async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
-    let args: Vec<String> = std::env::args().collect();
     let out = args
         .iter()
         .position(|a| a == "--out")
         .and_then(|i| args.get(i + 1))
         .and_then(|s| parse_size(s))
         .unwrap_or((1920, 1080));
-    let no_browser = args.iter().any(|a| a == "--no-browser");
 
     let ips = lan_ips();
     let hub = hub::Hub::start(out, data_dir(), ips.clone());
@@ -95,7 +140,11 @@ async fn main() -> anyhow::Result<()> {
     let a2 = app.into_make_service_with_connect_info::<SocketAddr>();
     let s1 = tokio::spawn(axum_server::bind_rustls(https, tls).serve(a1));
     let s2 = tokio::spawn(axum_server::bind(http).serve(a2));
+    let a3 = hub::phone_router(hub.clone()).into_make_service_with_connect_info::<SocketAddr>();
+    let s3 = tokio::spawn(axum_server::bind(SocketAddr::from(([0, 0, 0, 0], APP_PORT))).serve(a3));
+    let _mdns = advertise(&ips);
 
+    if console {
     println!("\n  Iruist is running.\n");
     for ip in &ips {
         println!("  Phone (Wi-Fi):  https://{ip}:{HTTPS_PORT}/");
@@ -113,15 +162,12 @@ async fn main() -> anyhow::Result<()> {
             println!("{s}\n  Scan with the phone camera, open in Chrome, accept the certificate warning once.\n");
         }
     }
-    if !no_browser {
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &format!("http://127.0.0.1:{HTTP_PORT}/desk")])
-            .spawn();
     }
 
     tokio::select! {
         r = s1 => r?.context("https server")?,
         r = s2 => r?.context("http server")?,
+        r = s3 => r?.context("app server")?,
         _ = tokio::signal::ctrl_c() => {}
     }
     Ok(())

@@ -1,4 +1,4 @@
-import { connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, fmtStats } from '/controls.js';
+import { connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, fmtStats, icon } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const videoEl = $('#src');
@@ -28,6 +28,7 @@ const panel = buildPanel($('#panel'), (patch) => send(patch), { role: 'phone' })
 // ---------- UI ----------
 
 $('#start').onclick = start;
+for (const [id, ic] of [['#btn-lens', 'switch'], ['#btn-torch', 'torch'], ['#btn-recenter', 'crosshair'], ['#btn-stealth', 'moon'], ['#btn-settings', 'sliders']]) $(id).append(icon(ic));
 $('#btn-settings').onclick = () => $('#sheet').classList.toggle('open');
 $('#sheet-close').onclick = () => $('#sheet').classList.remove('open');
 $('#btn-recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
@@ -55,8 +56,8 @@ function send(patch) {
 
 function status(text, ok) {
   const el = $('#status');
-  el.textContent = text;
-  el.className = 'pill ' + (ok ? 'ok' : 'warn');
+  el.querySelector('.txt').textContent = text;
+  el.querySelector('.dot').className = 'dot ' + (ok ? 'ok' : 'wait');
 }
 
 function deviceName() {
@@ -85,10 +86,10 @@ async function start() {
   conn = connect('phone', {
     query: '&name=' + encodeURIComponent(deviceName()),
     onOpen: () => { status('Connected', true); needKf = true; if (encCfg) conn.send({ t: 'codec', v: encCfg.codec }); if (caps) conn.send({ t: 'caps', v: caps }); },
-    onClose: () => status('Reconnecting…', false),
+    onClose: () => status('Reconnecting', false),
     onText,
   });
-  status('Connecting…', false);
+  status('Connecting', false);
   await openCamera();
   requestAnimationFrame(drawLoop);
   setInterval(reportStats, 1000);
@@ -106,6 +107,7 @@ async function onState(next) {
   state = { ...next };
   panel.update(state);
   $('#stealth').hidden = !state.stealth;
+  $('#btn-torch').classList.toggle('on', !!state.torch);
   if (!started || !track) { prevApplied = { ...state }; return; }
   const old = prevApplied;
   prevApplied = { ...state };
@@ -399,7 +401,7 @@ function drawLoop(now) {
 
 function renderStats() {
   const s = serverStats;
-  $('#stats').textContent = s && s.streaming ? fmtStats(s).join('  ·  ') : (conn && conn.isOpen() ? 'Waiting for video…' : '');
+  $('#stats').textContent = s && s.streaming ? fmtStats(s).join('  ') : (conn && conn.isOpen() ? 'Waiting for video' : '');
   $('#zoom-badge').textContent = (state.ez || 1).toFixed(1) + 'x';
 }
 

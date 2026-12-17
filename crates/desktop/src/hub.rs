@@ -69,7 +69,7 @@ pub struct Hub {
 fn default_state() -> Map<String, Value> {
     let v = json!({
         "ez": 1.0, "cx": 0.5, "cy": 0.5, "mirror": false, "flip": false, "rot": 0, "grid": false,
-        "deviceId": null, "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
+        "deviceId": null, "codec": "h264", "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
         "zoom": null, "torch": false, "ev": 0, "aeLock": false, "iso": 0, "shutter": 0,
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
         "mic": true, "stealth": false, "presets": []
@@ -283,7 +283,7 @@ pub fn router(hub: Arc<Hub>) -> Router {
     }
     Router::new()
         .route("/", asset!("../web/phone.html", "text/html; charset=utf-8"))
-        .route("/desk", asset!("../web/desk.html", "text/html; charset=utf-8"))
+        .route("/desk", get(desk_page))
         .route("/app.css", asset!("../web/app.css", "text/css"))
         .route("/controls.js", asset!("../web/controls.js", "text/javascript"))
         .route("/phone.js", asset!("../web/phone.js", "text/javascript"))
@@ -292,6 +292,22 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/info", get(|State(h): State<Arc<Hub>>| async move { axum::Json(h.info()) }))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))
+        .with_state(hub)
+}
+
+async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
+    if !addr.ip().is_loopback() {
+        return (axum::http::StatusCode::FORBIDDEN, "The Iruist panel only opens on the PC running Iruist").into_response();
+    }
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/desk.html"))
+        .into_response()
+}
+
+/// Plain-WebSocket endpoint for the native phone app (LAN + USB tunnel).
+pub fn phone_router(hub: Arc<Hub>) -> Router {
+    Router::new()
+        .route("/ws", get(ws_handler))
+        .route("/hello", get(|| async { concat!("iruist ", env!("CARGO_PKG_VERSION")) }))
         .with_state(hub)
 }
 
@@ -321,10 +337,12 @@ async fn ws_handler(
     let ws = ws.max_message_size(16 << 20).max_frame_size(16 << 20);
     match q.get("role").map(String::as_str) {
         Some("phone") => {
-            let name = q.get("name").cloned().unwrap_or_else(|| "Phone".into());
+            let name: String = q.get("name").cloned().unwrap_or_else(|| "Phone".into()).chars().take(40).collect();
             ws.on_upgrade(move |s| phone_session(hub, s, addr, name))
         }
-        _ => ws.on_upgrade(move |s| desk_session(hub, s)),
+        // The control panel sees the camera: only this PC may open it.
+        _ if addr.ip().is_loopback() => ws.on_upgrade(move |s| desk_session(hub, s)),
+        _ => axum::http::StatusCode::FORBIDDEN.into_response(),
     }
 }
 

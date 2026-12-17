@@ -191,14 +191,33 @@ export function attachGestures(el, getState, set) {
   }, { passive: false });
 }
 
+// ---------- icons (lucide geometry, 24 grid) ----------
+
+const ICON_PATHS = {
+  crosshair: '<circle cx="12" cy="12" r="9"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>',
+  lens: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  switch: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+  torch: '<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/><path d="M12 14v2"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  mark: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/>',
+};
+export function icon(name) {
+  const t = document.createElement('template');
+  t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
+  return t.content.firstChild;
+}
+
 // ---------- control panel ----------
 
 const WB_PRESETS = [
-  ['auto', 'Auto'], ['2800', 'Tungsten 2800K'], ['4000', 'Fluorescent 4000K'],
-  ['5500', 'Daylight 5500K'], ['6500', 'Cloudy 6500K'], ['7500', 'Shade 7500K'], ['manual', 'Manual'],
+  ['auto', 'Auto'], ['2800', 'Tungsten'], ['4000', 'Fluorescent'],
+  ['5500', 'Daylight'], ['6500', 'Cloudy'], ['7500', 'Shade'], ['manual', 'Custom'],
 ];
 
-function h(tag, attrs = {}, ...kids) {
+export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
@@ -210,20 +229,24 @@ function h(tag, attrs = {}, ...kids) {
 }
 
 const fmtShutter = (v) => { const s = v * 1e-4; return s >= 0.5 ? `${s.toFixed(1)}s` : `1/${Math.round(1 / s)}`; };
+const fill = (input) => {
+  const min = +input.min, max = +input.max;
+  input.style.setProperty('--p', `${max > min ? ((+input.value - min) / (max - min)) * 100 : 0}%`);
+};
 
 /**
- * Build the settings panel. `send(patch)` sends {t:'set', v:patch}.
- * Returns update(state, caps, stats) to refresh values.
+ * Build the settings panel. `send(patch)` applies a change.
+ * Returns update(state, caps) to refresh values without stealing an active drag.
  */
 export function buildPanel(root, send, { role }) {
   let state = {}, caps = null, capsKey = '';
-  const live = new Map(); // key -> {set(value)}
+  const live = new Map();
   let dragging = null;
-  const throttled = new Map();
+  const pendingSend = new Map();
   const sendThrottled = (k, v) => {
-    const first = !throttled.has(k);
-    throttled.set(k, v);
-    if (first) setTimeout(() => { send({ [k]: throttled.get(k) }); throttled.delete(k); }, 40);
+    const first = !pendingSend.has(k);
+    pendingSend.set(k, v);
+    if (first) setTimeout(() => { send({ [k]: pendingSend.get(k) }); pendingSend.delete(k); }, 33);
   };
 
   function slider(key, label, min, max, step, fmt = (v) => v, opts = {}) {
@@ -231,31 +254,47 @@ export function buildPanel(root, send, { role }) {
     const toPos = (v) => (log ? Math.log(v) : v);
     const fromPos = (p) => (log ? Math.exp(p) : p);
     const val = h('span', { class: 'val' });
-    const input = h('input', { type: 'range', min: toPos(min), max: toPos(max), step: log ? 'any' : step });
-    const fix = (p) => { let v = fromPos(+p); if (!log && step >= 1) v = Math.round(v); return v; };
+    const input = h('input', { type: 'range', min: toPos(min), max: toPos(max), step: log ? 'any' : step, 'aria-label': label });
+    const read = () => { let v = fromPos(+input.value); if (!log && step >= 1) v = Math.round(v); if (log && step >= 1) v = Math.round(v); return v; };
+    const end = () => { if (dragging === key) dragging = null; };
     input.addEventListener('pointerdown', () => (dragging = key));
-    input.addEventListener('pointerup', () => (dragging = null));
-    input.addEventListener('input', () => { const v = fix(input.value); val.textContent = fmt(v); sendThrottled(key, v); });
-    live.set(key, { set: (v) => { if (dragging !== key && v != null) { input.value = toPos(v); val.textContent = fmt(v); } } });
-    return h('label', { class: 'row slider' }, h('span', { class: 'lbl' }, label), input, val);
+    input.addEventListener('pointerup', end);
+    input.addEventListener('pointercancel', end);
+    input.addEventListener('input', () => { const v = read(); val.textContent = fmt(v); fill(input); sendThrottled(key, v); });
+    input.addEventListener('change', () => { end(); send({ [key]: read() }); });
+    live.set(key, {
+      set: (v) => {
+        if (dragging === key || v == null || !Number.isFinite(+v)) return;
+        input.value = toPos(Math.min(max, Math.max(min, +v)));
+        val.textContent = fmt(+v);
+        fill(input);
+      },
+      enable: (on) => (input.disabled = !on),
+    });
+    return h('label', { class: 'row' }, h('span', { class: 'lbl' }, label), input, val);
   }
 
-  function toggle(key, label, onChange) {
-    const input = h('input', { type: 'checkbox', role: 'switch' });
-    input.addEventListener('change', () => (onChange ? onChange(input.checked) : send({ [key]: input.checked })));
-    live.set(key + (onChange ? '#t' : ''), { set: (v) => (input.checked = !!v) });
+  function toggle(id, label, onChange) {
+    const input = h('input', { type: 'checkbox', class: 'switch', role: 'switch', 'aria-label': label });
+    input.addEventListener('change', () => (onChange ? onChange(input.checked) : send({ [id]: input.checked })));
+    live.set(id + '#t', { set: (v) => (input.checked = !!v) });
     return h('label', { class: 'row toggle' }, h('span', { class: 'lbl' }, label), input);
   }
 
-  function select(key, label, options, onChange) {
-    const sel = h('select', {}, options.map(([v, t]) => h('option', { value: v }, t)));
-    sel.addEventListener('change', () => (onChange ? onChange(sel.value) : send({ [key]: sel.value })));
-    live.set(key + (onChange ? '#s' : ''), { set: (v) => (sel.value = v ?? '') });
+  function select(id, label, options, onChange) {
+    const sel = h('select', { 'aria-label': label }, options.map(([v, t]) => h('option', { value: v }, t)));
+    sel.addEventListener('change', () => (onChange ? onChange(sel.value) : send({ [id]: sel.value })));
+    live.set(id + '#s', { set: (v) => { if (v != null && [...sel.options].some((o) => o.value === String(v))) sel.value = String(v); } });
     return h('label', { class: 'row' }, h('span', { class: 'lbl' }, label), sel);
   }
 
-  const btn = (text, onclick, cls = '') => h('button', { class: 'btn ' + cls, onclick }, text);
-  const section = (title, ...rows) => h('section', { class: 'card' }, h('h3', {}, title), ...rows);
+  function segmented(id, label, options, onPick) {
+    const btns = options.map(([v, t]) => h('button', { type: 'button', onclick: () => onPick(v) }, t));
+    live.set(id + '#g', { set: (cur) => btns.forEach((b, i) => b.classList.toggle('on', String(options[i][0]) === String(cur))) });
+    return h('div', { class: 'row' }, h('span', { class: 'lbl' }, label), h('div', { class: 'seg' }, btns));
+  }
+
+  const group = (title, ...rows) => h('section', { class: 'group' }, h('h3', {}, title), ...rows);
 
   function render() {
     root.replaceChildren();
@@ -263,104 +302,126 @@ export function buildPanel(root, send, { role }) {
     const devices = (caps && caps.devices) || [];
     const modes = (caps && caps.modes) || [];
 
-    // Camera
+    // Lens
     const cam = [];
-    if (devices.length) cam.push(select('deviceId', 'Lens', devices.map((d) => [d.id, d.label])));
+    if (devices.length > 1) cam.push(select('deviceId', 'Lens', devices.map((d) => [d.id, d.label])));
+    if (t.zoom) cam.push(slider('zoom', 'Optical zoom', t.zoom.min, t.zoom.max, t.zoom.step || 0.1, (v) => (+v).toFixed(1) + 'x'));
     if (t.torch) cam.push(toggle('torch', 'Flashlight'));
-    if (t.zoom) cam.push(slider('zoom', 'Optical zoom', t.zoom.min, t.zoom.max, t.zoom.step || 0.1, (v) => v.toFixed(1) + 'x'));
-    if (cam.length) root.append(section('Camera', ...cam));
+    if (cam.length) root.append(group('Lens', ...cam));
 
     // Framing (ePTZ)
-    const presets = h('div', { class: 'presets' });
-    live.set('presets', {
-      set: (list) => {
-        presets.replaceChildren(...(list || []).map((p, i) =>
-          h('span', { class: 'chip' },
-            h('button', { class: 'chip-main', onclick: () => send({ ez: p.ez, cx: p.cx, cy: p.cy, ...(p.deviceId ? { deviceId: p.deviceId } : {}) }) }, p.name),
-            h('button', { class: 'chip-x', title: 'Delete', onclick: () => send({ presets: state.presets.filter((_, j) => j !== i) }) }, '×'))));
+    const list = h('div', { class: 'presets' });
+    live.set('presets#p', {
+      set: (items) => {
+        list.replaceChildren(...(items || []).map((p, i) =>
+          h('span', { class: 'preset' },
+            h('button', { type: 'button', title: `Go to ${p.name}`, onclick: () => send({ ez: p.ez, cx: p.cx, cy: p.cy, ...(p.deviceId && p.deviceId !== state.deviceId ? { deviceId: p.deviceId } : {}) }) }, p.name),
+            h('button', { type: 'button', class: 'x', title: `Delete ${p.name}`, onclick: () => send({ presets: (state.presets || []).filter((_, j) => j !== i) }) }, icon('x')))));
       },
     });
-    root.append(section('Framing',
-      slider('ez', 'Zoom', 1, MAX_ZOOM, 0.01, (v) => v.toFixed(2) + 'x', { log: true }),
-      h('div', { class: 'row btns' },
-        btn('Recenter', () => send({ ez: 1, cx: 0.5, cy: 0.5 })),
-        btn('Save preset', () => {
-          const name = prompt('Preset name', `Preset ${(state.presets || []).length + 1}`);
-          if (!name) return;
-          const p = { name: name.slice(0, 24), ez: state.ez, cx: state.cx, cy: state.cy, deviceId: state.deviceId };
-          send({ presets: [...(state.presets || []), p].slice(0, 16) });
-        })),
-      presets,
-      h('p', { class: 'hint' }, role === 'phone' ? 'Drag the preview to pan, pinch to zoom, double-tap to recenter.' : 'Drag the preview to pan, scroll to zoom, double-click to recenter.')));
+    const nameInput = h('input', { type: 'text', maxlength: 24, placeholder: 'Preset name', 'aria-label': 'Preset name' });
+    const save = () => {
+      const presets = state.presets || [];
+      if (presets.length >= 16) return;
+      const name = (nameInput.value.trim() || `Shot ${presets.length + 1}`).slice(0, 24);
+      send({ presets: [...presets, { name, ez: state.ez, cx: state.cx, cy: state.cy, deviceId: state.deviceId }] });
+      nameInput.value = '';
+    };
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    root.append(group('Framing',
+      slider('ez', 'Zoom', 1, MAX_ZOOM, 0.01, (v) => (+v).toFixed(1) + 'x', { log: true }),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', onclick: () => send({ ez: 1, cx: 0.5, cy: 0.5 }) }, icon('crosshair'), 'Recenter')),
+      list,
+      h('div', { class: 'preset-new' }, nameInput, h('button', { type: 'button', class: 'btn', onclick: save }, icon('plus'), 'Save shot')),
+      h('p', { class: 'hint' }, role === 'phone' ? 'Drag to pan, pinch to zoom, double-tap to recenter' : 'Drag to pan, scroll to zoom, double-click to recenter')));
 
     // Exposure
     const ex = [];
     if (t.exposureCompensation) {
       const c = t.exposureCompensation;
-      ex.push(slider('ev', 'Exposure', c.min, c.max, c.step || 0.1, (v) => (v > 0 ? '+' : '') + (+v).toFixed(1) + ' EV'));
+      ex.push(slider('ev', 'Exposure', c.min, c.max, c.step || 0.1, (v) => (v > 0 ? '+' : '') + (+v).toFixed(1)));
     }
-    if (t.exposureMode && t.exposureMode.includes('manual')) ex.push(toggle('aeLock', 'AE lock'));
+    if (t.exposureMode && t.exposureMode.includes('manual')) ex.push(toggle('aeLock', 'Lock exposure'));
     if (t.iso) {
       ex.push(toggle('iso', 'Auto ISO', (on) => send({ iso: on ? 0 : Math.round(Math.sqrt(t.iso.min * t.iso.max)) })));
-      ex.push(slider('iso', 'ISO', t.iso.min, t.iso.max, 1, (v) => (v ? Math.round(v) : 'Auto'), { log: true }));
+      ex.push(slider('iso', 'ISO', Math.max(1, t.iso.min), t.iso.max, 1, (v) => Math.round(v), { log: true }));
     }
     if (t.exposureTime) {
       ex.push(toggle('shutter', 'Auto shutter', (on) => send({ shutter: on ? 0 : Math.min(t.exposureTime.max, 333) })));
-      ex.push(slider('shutter', 'Shutter', Math.max(t.exposureTime.min, 1), t.exposureTime.max, 1, (v) => (v ? fmtShutter(v) : 'Auto'), { log: true }));
+      ex.push(slider('shutter', 'Shutter', Math.max(t.exposureTime.min, 1), t.exposureTime.max, 1, fmtShutter, { log: true }));
     }
-    if (ex.length) root.append(section('Exposure', ...ex));
+    if (ex.length) root.append(group('Exposure', ...ex));
 
-    // Focus & WB
-    const fw = [];
+    // Focus
     if (t.focusMode && t.focusMode.includes('manual') && t.focusDistance) {
-      fw.push(toggle('focus', 'Autofocus', (on) => send({ focus: on ? 'auto' : 'manual', focusDistance: state.focusDistance ?? t.focusDistance.min })));
-      fw.push(slider('focusDistance', 'Focus', t.focusDistance.min, t.focusDistance.max, t.focusDistance.step || 0.01, (v) => (+v).toFixed(2) + ' m'));
+      const fd = t.focusDistance;
+      root.append(group('Focus',
+        toggle('focus', 'Autofocus', (on) => send({ focus: on ? 'auto' : 'manual', focusDistance: state.focusDistance ?? fd.min })),
+        slider('focusDistance', 'Distance', fd.min, fd.max, fd.step || 0.01, (v) => (+v).toFixed(2) + (fd.unit || ''))));
     }
+
+    // White balance
     if (t.whiteBalanceMode && t.colorTemperature) {
-      fw.push(select('wb', 'White balance', WB_PRESETS, (v) => {
-        if (v === 'auto') send({ wb: 'auto' });
-        else if (v === 'manual') send({ wb: 'manual' });
-        else send({ wb: 'manual', kelvin: +v });
-      }));
       const ct = t.colorTemperature;
-      fw.push(slider('kelvin', 'Temperature', ct.min, ct.max, ct.step || 50, (v) => Math.round(v) + 'K'));
+      root.append(group('White balance',
+        select('wb', 'Mode', WB_PRESETS, (v) => {
+          if (v === 'auto') send({ wb: 'auto' });
+          else if (v === 'manual') send({ wb: 'manual' });
+          else send({ wb: 'manual', kelvin: +v });
+        }),
+        slider('kelvin', 'Temperature', ct.min, ct.max, ct.step || 50, (v) => Math.round(v) + 'K')));
     }
-    if (fw.length) root.append(section('Focus & color', ...fw));
 
     // Quality
     const q = [];
     if (modes.length) {
-      q.push(select('mode', 'Resolution', modes.map((m) => [`${m.w}x${m.h}@${m.fps}`, `${m.h}p ${m.fps} fps`]), (v) => {
+      q.push(select('mode', 'Resolution', modes.map((m) => [`${m.w}x${m.h}@${m.fps}`, `${m.h}p · ${m.fps} fps`]), (v) => {
         const [wh, fps] = v.split('@'); const [w, hh] = wh.split('x');
         send({ width: +w, height: +hh, fps: +fps });
       }));
     }
-    q.push(slider('bitrate', 'Bitrate', 1000, 40000, 500, (v) => (v / 1000).toFixed(1) + ' Mbps'));
-    root.append(section('Quality', ...q));
+    q.push(slider('bitrate', 'Bitrate', 1000, (caps && caps.maxBitrate) || 40000, 500, (v) => (v / 1000).toFixed(1) + ' Mb'));
+    if (caps && caps.codecs && caps.codecs.length > 1) q.push(segmented('codec', 'Codec', caps.codecs.map((c) => [c, c.toUpperCase()]), (v) => send({ codec: v })));
+    root.append(group('Quality', ...q));
 
     // Orientation
-    root.append(section('Orientation',
+    root.append(group('Orientation',
+      segmented('rot', 'Rotate', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']], (v) => send({ rot: +v })),
       toggle('mirror', 'Mirror'),
       toggle('flip', 'Flip vertical'),
-      h('div', { class: 'row btns' },
-        btn('Rotate 90°', () => send({ rot: ((state.rot | 0) + 90) % 360 })),
-        btn('Rotate 180°', () => send({ rot: ((state.rot | 0) + 180) % 360 }))),
-      toggle('grid', 'Rule-of-thirds grid')));
+      toggle('grid', 'Thirds grid')));
 
-    root.append(section('Audio & power',
+    root.append(group('Phone',
       toggle('mic', 'Microphone'),
-      toggle('stealth', 'Black screen (battery saver)')));
+      toggle('stealth', 'Black screen')));
   }
 
   function refresh() {
     const s = state;
     for (const [k, c] of live) {
-      if (k === 'iso#t') c.set(!s.iso);
-      else if (k === 'shutter#t') c.set(!s.shutter);
-      else if (k === 'focus#t') c.set(s.focus !== 'manual');
-      else if (k === 'wb#s') c.set(s.wb === 'auto' ? 'auto' : (WB_PRESETS.some(([v]) => +v === s.kelvin) ? String(s.kelvin) : 'manual'));
-      else if (k === 'mode#s') c.set(`${s.width}x${s.height}@${s.fps}`);
-      else c.set(s[k]);
+      const [key, kind] = k.split('#');
+      if (kind === 't') {
+        if (key === 'iso') c.set(!s.iso);
+        else if (key === 'shutter') c.set(!s.shutter);
+        else if (key === 'focus') c.set(s.focus !== 'manual');
+        else c.set(s[key]);
+      } else if (kind === 's') {
+        if (key === 'wb') c.set(s.wb === 'auto' ? 'auto' : (WB_PRESETS.some(([v]) => +v === s.kelvin) ? String(s.kelvin) : 'manual'));
+        else if (key === 'mode') c.set(`${s.width}x${s.height}@${s.fps}`);
+        else c.set(s[key]);
+      } else if (kind === 'g') {
+        c.set(s[key]);
+      } else if (kind === 'p') {
+        c.set(s[key]);
+      } else {
+        c.set(s[key]);
+        if (c.enable) {
+          if (key === 'iso') c.enable(!!s.iso);
+          if (key === 'shutter') c.enable(!!s.shutter);
+          if (key === 'focusDistance') c.enable(s.focus === 'manual');
+          if (key === 'kelvin') c.enable(s.wb === 'manual');
+        }
+      }
     }
   }
 
@@ -377,13 +438,20 @@ export function buildPanel(root, send, { role }) {
   };
 }
 
+/** Readout values in one format. */
+export function readout(s) {
+  const on = s && s.streaming;
+  return {
+    res: on && s.width ? `${s.width}×${s.height}` : '—',
+    fps: on ? (s.fps || 0).toFixed(1) : '—',
+    rate: on ? `${((s.kbps || 0) / 1000).toFixed(1)} Mb/s` : '—',
+    lat: on && s.latency ? `${Math.round(s.latency)} ms` : '—',
+    link: s && s.link ? s.link : '—',
+  };
+}
+
 export function fmtStats(s) {
-  if (!s) return [];
-  const out = [];
-  if (s.width) out.push(`${s.width}×${s.height}`);
-  out.push(`${(s.fps || 0).toFixed(0)} fps`);
-  out.push(`${((s.kbps || 0) / 1000).toFixed(1)} Mbps`);
-  if (s.latency) out.push(`${s.latency} ms`);
-  if (s.link) out.push(s.link);
-  return out;
+  if (!s || !s.streaming) return [];
+  const r = readout(s);
+  return [r.res, `${r.fps} fps`, r.rate, r.lat, r.link];
 }
