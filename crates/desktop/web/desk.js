@@ -1,4 +1,4 @@
-import { drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
+import { viewToFrame, drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
@@ -14,6 +14,31 @@ const video = createVideo(conn, () => kick());
 restatePause = pauseWhenHidden(conn, video);
 const panel = buildPanel($('#panel'), send, { role: 'desk' });
 attachGestures(canvas, () => state, (vp) => send(vp));
+
+// Click (no drag) on the preview: focus and expose there. Double-click still recenters.
+{
+  let down = null, timer = 0;
+  canvas.addEventListener('pointerdown', (e) => { clearTimeout(timer); down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || e.button !== 0) return;
+    const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && performance.now() - down.t < 350;
+    down = null;
+    const f = video.frame;
+    if (!still || !f) return;
+    const r = canvas.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    timer = setTimeout(() => {
+      const p = viewToFrame(px, py, r.width, r.height, f.displayWidth, f.displayHeight, shownVp, orientationOf(state));
+      if (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return;
+      conn.send({ t: 'tap', x: +p.x.toFixed(4), y: +p.y.toFixed(4) });
+      const m = document.createElement('span');
+      m.className = 'focusmark';
+      m.style.left = `${px}px`; m.style.top = `${py}px`;
+      $('#finder').append(m);
+      setTimeout(() => m.remove(), 1200);
+    }, 300);
+  });
+}
 $('#recenter').append(icon('crosshair'), 'Recenter');
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
 $('#bubble').append(icon('bubble'), 'Bubble');
@@ -22,6 +47,8 @@ $('#bye').onclick = () => conn.send({ t: 'bye' });
 $('#bubble').onclick = () => { try { window.ipc.postMessage('bubble'); } catch { open('/bubble', 'bubble', 'width=280,height=280'); } };
 
 function send(patch) {
+  // Moving the framing by hand ends auto-framing.
+  if (state.autoframe && ('ez' in patch || 'cx' in patch || 'cy' in patch) && !('autoframe' in patch)) patch = { ...patch, autoframe: false };
   Object.assign(state, patch);
   panel.update(state);
   conn.send({ t: 'set', v: patch });
@@ -100,6 +127,13 @@ function renderStats(s) {
   t.classList.toggle('waiting', !!s.vcam_in_use && !s.streaming);
   t.querySelector('.txt').textContent = !s.vcam ? 'Camera not installed' : live ? 'Live' : s.vcam_in_use ? 'App waiting for phone' : 'Camera idle';
   t.title = s.vcam_in_use ? 'An app (Zoom, OBS, CameraThing...) has the Iruist camera open' : 'No app is using the Iruist camera';
+  // Phone heat: Android thermal status 3+ (severe) means it lowers quality to cool down.
+  const hot = s.connected && (ps.thermal | 0) >= 3;
+  $('#heat').hidden = !hot;
+  if (hot) {
+    setStatus($('#heat'), (ps.thermal | 0) >= 4 ? 'Phone very hot' : 'Phone hot', 'wait');
+    $('#heat').title = `Phone at ${ps.tempC ?? '?'}°C: bitrate lowered to ${Math.round((ps.kbps || 0) / 100) / 10} Mb/s to cool down. Remove the case or use a fan`;
+  }
   setStatus($('#mic'), s.audio ? 'Mic' : 'Mic needs VB-Cable', s.audio ? (s.streaming ? 'ok' : '') : 'wait');
   $('#mic').title = s.audio ? `Phone mic plays into ${s.audio}. Pick "CABLE Output" in your call app` : 'Install VB-Audio Cable to use the phone as a microphone';
 }

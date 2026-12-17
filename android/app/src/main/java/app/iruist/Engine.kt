@@ -78,6 +78,10 @@ object Engine {
             scheduleRestart(2000)
         }
         camera.onStarted = { _status.value = _status.value.copy(message = null); requestKeyframe() }
+        camera.onFace = { f ->
+            val v: Any = f?.let { org.json.JSONArray(it.map { x -> (x * 1000).roundToInt() / 1000.0 }) } ?: JSONObject.NULL
+            link?.sendText(JSONObject().put("t", "face").put("v", v))
+        }
     }
 
     val lenses get() = camera.lenses
@@ -104,19 +108,52 @@ object Engine {
         userStopped = false
         disconnectNow()
         _status.value = Status(Phase.Connecting, host)
+        openLink(host)
+        if (!started) startPipeline(fromState = false)
+        startService()
+        watchNetwork()
+    }
+
+    /** Same PC found at a new address (sleep, DHCP, other Wi-Fi): move the link, keep the camera. */
+    fun retarget(host: Host) = handler.post {
+        val cur = _status.value.host ?: return@post
+        if (cur == host || link == null) return@post
+        Log.i(TAG, "PC moved: ${cur.address} -> ${host.address}")
+        link?.close()
+        _status.value = _status.value.copy(phase = Phase.Connecting, host = host)
+        openLink(host)
+    }
+
+    /** When was the link last lost (elapsedRealtime ms), 0 while connected. */
+    @Volatile var lostAt = 0L
+        private set
+
+    private fun openLink(host: Host) {
         val name = URLEncoder.encode(Build.MODEL ?: "Android", "UTF-8")
         link = Link("ws://${host.address}:${host.port}/ws?role=phone&name=$name", object : Link.Listener {
-            override fun onOpen() { handler.post { onLinkOpen() } }
+            override fun onOpen() { handler.post { lostAt = 0; onLinkOpen() } }
             override fun onClosed() {
                 handler.post {
+                    if (lostAt == 0L) lostAt = android.os.SystemClock.elapsedRealtime()
                     _status.value = _status.value.copy(phase = Phase.Reconnecting)
                     needKey = true
                 }
             }
             override fun onMessage(m: JSONObject) { handler.post { handleMessage(m) } }
         }).also { it.start() }
-        if (!started) startPipeline(fromState = false)
-        startService()
+    }
+
+    private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
+
+    /** Retry right away when Wi-Fi comes back or changes. */
+    private fun watchNetwork() {
+        if (netCallback != null) return
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        val cb = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { link?.retryNow() }
+            override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) { link?.retryNow() }
+        }
+        runCatching { cm.registerDefaultNetworkCallback(cb); netCallback = cb }
     }
 
     fun disconnect() = handler.post { userStopped = true; disconnectNow(); stopService() }
@@ -150,6 +187,12 @@ object Engine {
             "kf" -> requestKeyframe()
             // The PC pressed Disconnect.
             "bye" -> disconnect()
+            // Tap to focus/expose from the PC preview (frame coords; negative = back to auto).
+            "tap" -> {
+                meterX = m.optDouble("x", -1.0).toFloat(); meterY = m.optDouble("y", -1.0).toFloat()
+                if (meterX < 0 || meterY < 0) { meterX = -1f; meterY = -1f }
+                if (started) camera.update(captureParams())
+            }
             "stats" -> _stats.value = m.optJSONObject("v")
         }
     }
@@ -186,14 +229,18 @@ object Engine {
         val mic = changed("mic")
         applied = JSONObject(next.toString())
         if (restart) {
+            meterX = -1f; meterY = -1f
             startPipeline(fromState = true)
             return
         }
-        if (bitrate) encoder?.setBitrate(next.optInt("bitrate", 8000))
+        if (bitrate) { abrKbps = next.optInt("bitrate", 8000); encoder?.setBitrate(abrKbps) }
         if (micMode && audio.isRunning) audio.stop()
         if (mic || micMode) syncAudio()
         camera.update(captureParams())
     }
+
+    @Volatile private var meterX = -1f
+    @Volatile private var meterY = -1f
 
     private fun captureParams(): CaptureParams {
         val s = _state.value
@@ -216,6 +263,9 @@ object Engine {
             eis = s.optBoolean("eis", false),
             noiseReduction = CameraEngine.QUALITY[s.optString("nr", "fast")] ?: 1,
             edge = CameraEngine.QUALITY[s.optString("sharp", "fast")] ?: 1,
+            fpsLock = s.optBoolean("fpsLock", true),
+            meterX = meterX, meterY = meterY,
+            faces = s.optBoolean("autoframe", false),
         )
     }
 
@@ -223,6 +273,7 @@ object Engine {
 
     /** (Re)open camera + encoder for the current lens and mode, correcting unsupported values. */
     private fun startPipeline(fromState: Boolean) {
+        abrKbps = 0; goodSeconds = 0
         val s = _state.value
         val lens = currentLens() ?: camera.defaultLens() ?: run {
             _status.value = _status.value.copy(message = "No camera found"); return
@@ -357,6 +408,39 @@ object Engine {
         if (!want && audio.isRunning) audio.stop()
     }
 
+    // ---------- adaptive bitrate ----------
+
+    /** Bitrate the encoder runs at now (kbps); the user's setting is the ceiling. */
+    @Volatile private var abrKbps = 0
+    private var goodSeconds = 0
+
+    /**
+     * Once a second: back off 30% when frames were dropped or the send queue grows (weak Wi-Fi),
+     * climb 15% after 5 calm seconds. A hot phone (thermal SEVERE+) is capped lower to cool down.
+     */
+    private fun adaptBitrate(l: Link, thermal: Int) {
+        val enc = encoder ?: return
+        val s = _state.value
+        val target = s.optInt("bitrate", 8000)
+        val cap = when {
+            thermal >= PowerManager.THERMAL_STATUS_CRITICAL -> target * 4 / 10
+            thermal >= PowerManager.THERMAL_STATUS_SEVERE -> target * 6 / 10
+            else -> target
+        }
+        if (abrKbps <= 0) abrKbps = cap
+        val next = if (!s.optBoolean("abr", true)) cap else {
+            val budget = target * 1000L / 8 / 8
+            val congested = droppedFrames > 0 || l.queued() > budget
+            if (congested) { goodSeconds = 0; (abrKbps * 7 / 10).coerceAtLeast(target / 4) }
+            else if (++goodSeconds >= 5) { goodSeconds = 0; (abrKbps * 115 / 100).coerceAtMost(cap) }
+            else abrKbps.coerceAtMost(cap)
+        }.coerceIn(300, cap.coerceAtLeast(300))
+        if (next != abrKbps) {
+            abrKbps = next
+            enc.setBitrate(next)
+        }
+    }
+
     // ---------- stats ----------
 
     private val statsTask = object : Runnable {
@@ -369,12 +453,13 @@ object Engine {
                 val temp = (battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
                 val thermal = app.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0
                 val enc = encoder
+                adaptBitrate(l, thermal)
                 l.sendText(JSONObject().put("t", "pstats").put("v", JSONObject()
                     .put("encFps", sentFrames).put("dropped", droppedFrames)
                     .put("codec", enc?.codecString).put("w", enc?.width).put("h", enc?.height)
                     .put("hw", if (enc?.hardware == true) "prefer-hardware" else "software")
                     .put("battery", level).put("charging", plugged).put("tempC", temp).put("thermal", thermal)
-                    .put("rtt", l.rttMs.toDouble())))
+                    .put("rtt", l.rttMs.toDouble()).put("kbps", abrKbps)))
             }
             sentFrames = 0
             droppedFrames = 0

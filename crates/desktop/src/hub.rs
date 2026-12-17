@@ -62,7 +62,7 @@ pub struct Hub {
     /// When the last keyframe request went to the phone (hub clock, us).
     last_kf_us: AtomicU64,
     data_dir: PathBuf,
-    ips: Vec<IpAddr>,
+    ips: Mutex<Vec<IpAddr>>,
     out: (u32, u32),
 }
 
@@ -74,6 +74,7 @@ fn default_state() -> Map<String, Value> {
         "deviceId": null, "codec": "h264", "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
         "zoom": null, "torch": false, "ev": 0, "aeLock": false, "iso": 0, "shutter": 0,
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
+        "fpsLock": true, "autoframe": false, "abr": true,
         "flicker": "auto", "ois": true, "eis": false, "nr": "fast", "sharp": "fast",
         "mic": true, "noise": true, "stealth": false, "presets": []
     });
@@ -127,7 +128,7 @@ impl Hub {
             next_id: AtomicU64::new(1),
             last_kf_us: AtomicU64::new(0),
             data_dir,
-            ips,
+            ips: Mutex::new(ips),
             out,
         });
         hub.update_view();
@@ -225,8 +226,54 @@ impl Hub {
         self.to_all(self.state_msg());
     }
 
+    /// Auto-framing: keep the face a bit above center at ~28% of the picture height.
+    /// Small moves are ignored so the view holds still; the renderer eases between targets.
+    fn auto_frame(&self, face: Option<&Value>) {
+        let on = self.state.lock().unwrap().get("autoframe").and_then(Value::as_bool).unwrap_or(false);
+        if !on {
+            return;
+        }
+        let Some(f) = face.and_then(Value::as_array) else { return };
+        let g = |i: usize| f.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+        let (fx, fy, fh) = (g(0), g(1), g(3));
+        if fh <= 0.01 {
+            return;
+        }
+        let ez = (0.28 / fh).clamp(1.0, 3.0);
+        let cx = fx;
+        let cy = fy + 0.08 / ez;
+        let vp = Viewport { zoom: ez as f32, cx: cx as f32, cy: cy as f32 }.clamped();
+        let cur = {
+            let st = self.state.lock().unwrap();
+            let f = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d);
+            (f("ez", 1.0), f("cx", 0.5), f("cy", 0.5))
+        };
+        let moved = ((vp.cx as f64 - cur.1).abs() > 0.04 / cur.0)
+            || ((vp.cy as f64 - cur.2).abs() > 0.04 / cur.0)
+            || ((vp.zoom as f64 / cur.0).ln().abs() > 0.12);
+        if moved {
+            let mut v = Map::new();
+            v.insert("ez".into(), json!(vp.zoom));
+            v.insert("cx".into(), json!(vp.cx));
+            v.insert("cy".into(), json!(vp.cy));
+            self.apply_set(v);
+        }
+    }
+
+    /// The PC's LAN addresses changed (sleep, other Wi-Fi): update links and the QR code.
+    pub fn set_ips(&self, ips: Vec<IpAddr>) {
+        let mut cur = self.ips.lock().unwrap();
+        if *cur == ips {
+            return;
+        }
+        tracing::info!("network changed: {:?}", ips);
+        *cur = ips;
+        drop(cur);
+        let _ = self.desks.send(Out::Text(json!({"t": "info", "v": self.info()}).to_string()));
+    }
+
     fn info(&self) -> Value {
-        let urls: Vec<String> = self.ips.iter().map(|ip| format!("https://{ip}:{HTTPS_PORT}/")).collect();
+        let urls: Vec<String> = self.ips.lock().unwrap().iter().map(|ip| format!("https://{ip}:{HTTPS_PORT}/")).collect();
         json!({
             "urls": urls,
             "usb": format!("http://localhost:{HTTP_PORT}/"),
@@ -350,6 +397,8 @@ pub fn phone_router(hub: Arc<Hub>) -> Router {
 async fn qr_svg(State(hub): State<Arc<Hub>>) -> Response {
     let url = hub
         .ips
+        .lock()
+        .unwrap()
         .first()
         .map(|ip| format!("https://{ip}:{HTTPS_PORT}/"))
         .unwrap_or_default();
@@ -401,6 +450,19 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
         "ping" => Some(json!({"t": "pong", "c": m.get("c"), "s": hub.now_us()}).to_string()),
         "kf" => {
             hub.request_keyframe();
+            None
+        }
+        // Desk click on the preview: focus/expose there (frame coords), forwarded to the phone.
+        "tap" => {
+            let x = m.get("x").and_then(Value::as_f64).unwrap_or(-1.0);
+            let y = m.get("y").and_then(Value::as_f64).unwrap_or(-1.0);
+            hub.to_phone(Out::Text(json!({"t": "tap", "x": x, "y": y}).to_string()));
+            let _ = hub.desks.send(Out::Text(json!({"t": "tap", "x": x, "y": y}).to_string()));
+            None
+        }
+        // Largest face from the phone's detector: auto-framing moves the digital camera to it.
+        "face" => {
+            hub.auto_frame(m.get("v"));
             None
         }
         // Desk "Disconnect": the phone stops and closes its link, which ends its session.

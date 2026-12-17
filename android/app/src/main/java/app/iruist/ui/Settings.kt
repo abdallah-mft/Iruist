@@ -85,6 +85,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
 
             // Framing
             Group("Framing") {
+                if (track.optBoolean("faces")) SwitchRow("Auto-framing", state.optBoolean("autoframe")) { set("autoframe", it) }
                 SliderRow("Zoom", state.optDouble("ez", 1.0).toFloat(), 1f, 8f, { "%.1fx".format(it) }, log = true) { set("ez", it.toDouble()) }
                 Spacer(Modifier.height(4.dp))
                 Button("Recenter", icon = Ic.recenter) { Engine.set(mapOf("ez" to 1.0, "cx" to 0.5, "cy" to 0.5)) }
@@ -205,6 +206,8 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                 }
                 val maxBr = (caps?.optInt("maxBitrate", 40000) ?: 40000).toFloat()
                 SliderRow("Bitrate", state.optInt("bitrate", 8000).toFloat(), 1000f, maxBr, { "%.1f Mb".format(it / 1000) }) { set("bitrate", (it / 500).roundToInt() * 500) }
+                SwitchRow("Adapt to Wi-Fi", state.optBoolean("abr", true)) { set("abr", it) }
+                SwitchRow("Keep full frame rate", state.optBoolean("fpsLock", true)) { set("fpsLock", it) }
             }
 
             // Orientation
@@ -219,6 +222,9 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                 SwitchRow("Microphone", state.optBoolean("mic", true)) { set("mic", it) }
                 SwitchRow("Voice cleanup", state.optBoolean("noise", true)) { set("noise", it) }
                 SwitchRow("Black screen", state.optBoolean("stealth")) { set("stealth", it) }
+                val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("iruist", android.content.Context.MODE_PRIVATE)
+                var autoDim by remember { mutableStateOf(prefs.getBoolean("autoDim", true)) }
+                SwitchRow("Auto black screen after 30 s", autoDim) { autoDim = it; prefs.edit().putBoolean("autoDim", it).apply() }
                 SegmentRow("Theme", listOf("system" to "Auto", "dark" to "Dark", "light" to "Light"), Theme.choice) { Theme.set(it) }
                 Spacer(Modifier.height(8.dp))
                 Button("Disconnect", icon = Ic.power) { Engine.disconnect() }

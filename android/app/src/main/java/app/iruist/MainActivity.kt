@@ -73,9 +73,26 @@ class MainActivity : ComponentActivity() {
                     connect(usb)
                     return@collectLatest
                 }
+                // Same PC under a new address while the link is down: follow it.
+                if (current.phase == Phase.Reconnecting && current.host?.usb == false) {
+                    hosts.firstOrNull { !it.usb && it.name == current.host.name && it.address != current.host.address }
+                        ?.let { Engine.retarget(it); return@collectLatest }
+                }
                 if (autoTried || current.phase != Phase.Idle) return@collectLatest
                 val last = prefs.getString("last", null)
                 hosts.firstOrNull { !it.usb && it.address == last }?.let { autoTried = true; connect(it) }
+            }
+        }
+        // Auto-dim: streaming and untouched for 30 s -> black screen (saves battery and heat).
+        // Double-tap wakes it as usual.
+        lifecycleScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(5000)
+                val live = Engine.status.value.phase == Phase.Live
+                val idle = android.os.SystemClock.elapsedRealtime() - lastTouch > 30_000
+                if (live && idle && prefs.getBoolean("autoDim", true) && !Engine.state.value.optBoolean("stealth")) {
+                    Engine.set(mapOf("stealth" to true))
+                }
             }
         }
         // Brightness follows black-screen mode: pixels off and backlight at minimum.
@@ -86,6 +103,14 @@ class MainActivity : ComponentActivity() {
                 if (lp.screenBrightness != want) { lp.screenBrightness = want; window.attributes = lp }
             }
         }
+    }
+
+    /** Last touch on the screen (elapsedRealtime ms), for auto-dim. */
+    private var lastTouch = android.os.SystemClock.elapsedRealtime()
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        lastTouch = android.os.SystemClock.elapsedRealtime()
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onNewIntent(intent: Intent) {

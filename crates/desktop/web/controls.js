@@ -141,6 +141,22 @@ export function drawView(ctx, src, sw, sh, vp, o, W, H, grid) {
   }
 }
 
+/**
+ * Inverse of drawView: a point on the view (px, from top-left of a W x H view) to frame
+ * coordinates (0..1 of the source picture). Used for tap-to-focus.
+ */
+export function viewToFrame(px, py, W, H, sw, sh, vp, o) {
+  const v = clampVp(vp);
+  const cw = sw / v.ez, ch = sh / v.ez;
+  const sx = v.cx * sw - cw / 2, sy = v.cy * sh - ch / 2;
+  const swap = (((o.rot % 360) + 360) % 360) % 180 !== 0;
+  const k = Math.min((swap ? ch : cw) / W, (swap ? cw : ch) / H);
+  let dx = (px - W / 2) * (o.mirror ? -1 : 1), dy = (py - H / 2) * (o.flip ? -1 : 1);
+  const a = (-o.rot * Math.PI) / 180;
+  const x = dx * Math.cos(a) - dy * Math.sin(a), y = dx * Math.sin(a) + dy * Math.cos(a);
+  return { x: (sx + cw / 2 + x * k) / sw, y: (sy + ch / 2 + y * k) / sh };
+}
+
 export const orientationOf = (s) => ({ rot: s.rot | 0, mirror: !!s.mirror, flip: !!s.flip });
 
 /** Pointer gestures on an element: 1-finger/mouse drag pans, pinch/wheel zooms, double-tap recenters. */
@@ -336,9 +352,10 @@ export function buildPanel(root, send, { role }) {
     root.append(group('Framing',
       slider('ez', 'Zoom', 1, MAX_ZOOM, 0.01, (v) => (+v).toFixed(1) + 'x', { log: true }),
       h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', onclick: () => send({ ez: 1, cx: 0.5, cy: 0.5 }) }, icon('crosshair'), 'Recenter')),
+      ...(t.faces ? [toggle('autoframe', 'Auto-framing (follows your face)')] : []),
       list,
       h('div', { class: 'preset-new' }, nameInput, h('button', { type: 'button', class: 'btn', onclick: save }, icon('plus'), 'Save shot')),
-      h('p', { class: 'hint' }, role === 'phone' ? 'Drag to pan, pinch to zoom, double-tap to recenter' : 'Drag to pan, scroll to zoom, double-click to recenter')));
+      h('p', { class: 'hint' }, role === 'phone' ? 'Drag to pan, pinch to zoom, double-tap to recenter' : 'Drag to pan, scroll to zoom, double-click to recenter, click to focus')));
 
     // Exposure
     const ex = [];
@@ -396,6 +413,10 @@ export function buildPanel(root, send, { role }) {
       }));
     }
     q.push(slider('bitrate', 'Bitrate', 1000, (caps && caps.maxBitrate) || 40000, 500, (v) => (v / 1000).toFixed(1) + ' Mb'));
+    if (caps && caps.native) {
+      q.push(toggle('abr', 'Adapt to Wi-Fi (lower bitrate when the link is weak)'));
+      q.push(toggle('fpsLock', 'Keep full frame rate (off: brighter in the dark)'));
+    }
     if (caps && caps.codecs && caps.codecs.length > 1) q.push(segmented('codec', 'Codec', caps.codecs.map((c) => [c, c.toUpperCase()]), (v) => send({ codec: v })));
     root.append(group('Quality', ...q));
 

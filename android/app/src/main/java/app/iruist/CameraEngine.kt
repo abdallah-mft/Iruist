@@ -3,6 +3,7 @@ package app.iruist
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
+import android.hardware.camera2.params.MeteringRectangle
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -57,6 +58,13 @@ data class CaptureParams(
     val eis: Boolean = false,
     val noiseReduction: Int = CameraMetadata.NOISE_REDUCTION_MODE_FAST,
     val edge: Int = CameraMetadata.EDGE_MODE_FAST,
+    /** Keep the full frame rate; false lets AE lower it in dim light for a brighter image. */
+    val fpsLock: Boolean = true,
+    /** Tap-to-focus/expose point in frame coordinates (0..1), null = whole frame. */
+    val meterX: Float = -1f,
+    val meterY: Float = -1f,
+    /** Run the camera's face detector (for auto-framing). */
+    val faces: Boolean = false,
 )
 
 class CameraEngine(private val ctx: Context, private val handler: Handler) {
@@ -134,8 +142,57 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
         }
     }
 
-    private fun fpsRange(l: Lens, fps: Int): Range<Int>? {
+    /** Largest face as [cx, cy, w, h] in frame coordinates (0..1), or null when none; ~5 per second. */
+    var onFace: (FloatArray?) -> Unit = {}
+    private var lastFaceAt = 0L
+
+    private fun reportFaces(result: TotalCaptureResult) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastFaceAt < 200) return
+        lastFaceAt = now
+        val l = lens ?: return
+        val a = l.chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+        val f = result.get(CaptureResult.STATISTICS_FACES)?.filter { it.score >= 30 }?.maxByOrNull { it.bounds.width() * it.bounds.height() }
+        if (f == null) { onFace(null); return }
+        // Inverse of meterRegion: active-array pixels to the output frame.
+        val z = (params.zoom ?: 1f).coerceAtLeast(1f)
+        val fw = a.width() / z; val fh = a.height() / z
+        val aspect = outW.toFloat() / outH
+        val (w, h) = if (aspect > fw / fh) fw to fw / aspect else fh * aspect to fh
+        val left = a.centerX() - w / 2; val top = a.centerY() - h / 2
+        val b = f.bounds
+        onFace(floatArrayOf((b.exactCenterX() - left) / w, (b.exactCenterY() - top) / h, b.width() / w, b.height() / h))
+    }
+
+    private var triggeredX = -1f
+    private var triggeredY = -1f
+    private var outW = 1920
+    private var outH = 1080
+
+    /**
+     * Tap point (frame 0..1) to a rectangle in sensor active-array pixels. The output is the
+     * zoomed field of view center-cropped to the output aspect; the region is 12% of it.
+     */
+    private fun meterRegion(l: Lens, p: CaptureParams): Rect? {
+        if (p.meterX < 0) return null
+        val a = l.chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return null
+        val z = (p.zoom ?: 1f).coerceAtLeast(1f)
+        val fw = a.width() / z; val fh = a.height() / z
+        val aspect = outW.toFloat() / outH
+        val (w, h) = if (aspect > fw / fh) fw to fw / aspect else fh * aspect to fh
+        val x = a.centerX() - w / 2 + p.meterX.coerceIn(0f, 1f) * w
+        val y = a.centerY() - h / 2 + p.meterY.coerceIn(0f, 1f) * h
+        val half = w * 0.06f
+        return Rect(
+            (x - half).roundToInt().coerceIn(a.left, a.right - 1), (y - half).roundToInt().coerceIn(a.top, a.bottom - 1),
+            (x + half).roundToInt().coerceIn(a.left + 1, a.right), (y + half).roundToInt().coerceIn(a.top + 1, a.bottom),
+        )
+    }
+
+    private fun fpsRange(l: Lens, fps: Int, lock: Boolean = true): Range<Int>? {
         val ranges = l.chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: return null
+        // Not locked: the widest range ending at the rate, so AE can slow down in the dark.
+        if (!lock) ranges.filter { it.upper == fps }.minByOrNull { it.lower }?.let { return it }
         // Prefer a fixed rate (smooth video); else the closest range that reaches it.
         return ranges.filter { it.upper == fps }.maxByOrNull { it.lower }
             ?: ranges.filter { it.upper >= fps }.minByOrNull { it.upper }
@@ -190,6 +247,9 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
         if (nr.size > 1) track.put("noiseReduction", JSONArray().apply { nr.forEach { m -> QUALITY.entries.firstOrNull { it.value == m && it.key != "zsl" }?.let { put(it.key) } } })
         val edge = c.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES) ?: intArrayOf()
         if (edge.size > 1) track.put("edge", JSONArray().apply { edge.forEach { m -> QUALITY.entries.firstOrNull { it.value == m && it.key != "zsl" }?.let { put(it.key) } } })
+        val fd = c.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES) ?: intArrayOf()
+        if (fd.any { it != CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF }) track.put("faces", true)
+        if ((c.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0 || (c.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) track.put("tapFocus", true)
         // Diagnostics: what the sensor offers, so missing 60 fps can be explained.
         track.put("fpsRanges", JSONArray().apply {
             (c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES) ?: emptyArray()).forEach { put("${it.lower}-${it.upper}") }
@@ -224,6 +284,8 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
 
     @SuppressLint("MissingPermission")
     fun open(l: Lens, m: Mode, encoder: Surface, preview: SurfaceTexture?, p: CaptureParams) {
+        outW = m.w; outH = m.h
+        triggeredX = -1f; triggeredY = -1f
         close()
         lens = l
         mode = m
@@ -316,7 +378,7 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
             encoderSurface?.let { b.addTarget(it) }
             previewSurface?.let { b.addTarget(it) }
             b.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
-            fpsRange(l, p.fps)?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+            fpsRange(l, p.fps, p.fpsLock)?.let { b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
             b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
 
             zoomRange(l)?.let { r ->
@@ -354,8 +416,23 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
             if (p.focusManual && minFocus > 0 && CameraMetadata.CONTROL_AF_MODE_OFF in af) {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
                 b.set(CaptureRequest.LENS_FOCUS_DISTANCE, p.focusDiopters.coerceIn(0f, minFocus))
+            } else if (p.meterX >= 0 && CameraMetadata.CONTROL_AF_MODE_AUTO in af) {
+                // Tapped: focus once on that point and hold it.
+                b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO)
             } else if (CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO in af) {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+            }
+            val region = meterRegion(l, p)
+            if (region != null) {
+                val r = arrayOf(MeteringRectangle(region, MeteringRectangle.METERING_WEIGHT_MAX - 1))
+                if ((l.chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0 && !p.focusManual) b.set(CaptureRequest.CONTROL_AF_REGIONS, r)
+                if ((l.chars.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0 && !manual) b.set(CaptureRequest.CONTROL_AE_REGIONS, r)
+            }
+            if (p.faces) {
+                val fd = l.chars.get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES) ?: intArrayOf()
+                val mode = if (CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE in fd) CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
+                else if (CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in fd) CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL else null
+                mode?.let { b.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, it) }
             }
 
             val ab = l.chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES) ?: intArrayOf()
@@ -378,6 +455,12 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
             b.set(CaptureRequest.CONTROL_AWB_MODE, if (p.awbMode in awb) p.awbMode else CameraMetadata.CONTROL_AWB_MODE_AUTO)
 
             s.setRepeatingRequest(b.build(), results, handler)
+            // A new tap point: start one focus scan there.
+            if (region != null && !p.focusManual && (p.meterX != triggeredX || p.meterY != triggeredY)) {
+                triggeredX = p.meterX; triggeredY = p.meterY
+                b.set(CaptureRequest.CONTROL_AF_TRIGGER, CameraMetadata.CONTROL_AF_TRIGGER_START)
+                s.capture(b.build(), null, handler)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "setRepeatingRequest", e)
         }
@@ -389,6 +472,7 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
                 result.get(CaptureResult.SENSOR_SENSITIVITY)?.let { lastIso = it }
                 result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastExposureNs = it }
             }
+            if (params.faces) reportFaces(result)
         }
     }
 

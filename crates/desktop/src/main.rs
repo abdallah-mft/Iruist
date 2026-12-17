@@ -77,7 +77,9 @@ fn advertise(ips: &[IpAddr]) -> Option<mdns_sd::ServiceDaemon> {
         APP_PORT,
         &props[..],
     )
-    .ok()?;
+    .ok()?
+    // Follow address changes (sleep/wake, another Wi-Fi) without a restart.
+    .enable_addr_auto();
     match mdns.register(info) {
         Ok(()) => tracing::info!("mDNS: advertising {host} on port {APP_PORT}"),
         Err(e) => tracing::warn!("mDNS failed: {e}"),
@@ -148,6 +150,19 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     let a3 = hub::phone_router(hub.clone()).into_make_service_with_connect_info::<SocketAddr>();
     let s3 = tokio::spawn(axum_server::bind(SocketAddr::from(([0, 0, 0, 0], APP_PORT))).serve(a3));
     let _mdns = advertise(&ips);
+    {
+        let hub = hub.clone();
+        tokio::spawn(async move {
+            let mut t = tokio::time::interval(std::time::Duration::from_secs(5));
+            loop {
+                t.tick().await;
+                let ips = tokio::task::spawn_blocking(lan_ips).await.unwrap_or_default();
+                if !ips.is_empty() {
+                    hub.set_ips(ips);
+                }
+            }
+        });
+    }
 
     if console {
     println!("\n  Iruist is running.\n");

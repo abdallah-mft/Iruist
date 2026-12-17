@@ -53,6 +53,15 @@ class Link(
 
     fun start() = handler.post { connect() }
 
+    /** The network changed: try again now instead of waiting out the backoff. */
+    fun retryNow() = handler.post {
+        if (closed || isOpen) return@post
+        handler.removeCallbacksAndMessages(null)
+        backoffMs = 300
+        generation++
+        connect()
+    }
+
     @Volatile private var generation = 0
 
     private fun connect() {
