@@ -1,0 +1,9 @@
+/target
+*.pdb
+.idea/
+.vscode/
+local.properties
+.gradle/
+build/
+*.apk
+*.aab

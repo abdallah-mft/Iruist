@@ -1,0 +1,9 @@
+[package]
+name = "iruist-eptz"
+description = "Electronic pan/tilt/zoom math: crop rects, gestures, smoothing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+iruist-proto.workspace = true

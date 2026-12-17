@@ -1,0 +1,16 @@
+[package]
+name = "iruist-transport"
+description = "Low-latency media transport: packetization, NACK reassembly, framing, clock sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+iruist-proto.workspace = true
+bytes.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
