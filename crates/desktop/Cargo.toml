@@ -1,0 +1,33 @@
+[package]
+name = "iruist-desktop"
+description = "Iruist desktop receiver: HTTPS hub for the phone web app, decode, ePTZ, virtual camera + mic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "iruist"
+path = "src/main.rs"
+
+[dependencies]
+iruist-eptz.workspace = true
+tokio = { workspace = true, features = ["full"] }
+serde.workspace = true
+tracing.workspace = true
+axum = { version = "0.8.9", features = ["ws"] }
+axum-server = { version = "0.9.2", features = ["tls-rustls"] }
+rcgen = "0.14.12"
+serde_json = "1.0.157"
+openh264 = "0.9.10"
+rayon = "1.12.0"
+cpal = "0.18.2"
+qrcode = "0.15.0"
+local-ip-address = "0.6.15"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+libloading = "0.9.1"
+anyhow = "1.0.105"
+futures-util = "0.3.34"
+dirs = "7.0.0"
+iruist-transport = { version = "0.1.0", path = "../transport" }
+bytes.workspace = true
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }

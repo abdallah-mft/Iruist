@@ -7,3 +7,7 @@ local.properties
 build/
 *.apk
 *.aab
+/third_party/softcam/dist/
+/third_party/softcam/**/x64/
+/third_party/softcam/**/Release/
+/third_party/softcam/**/*.user

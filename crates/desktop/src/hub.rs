@@ -1,0 +1,496 @@
+//! Connection hub: one phone, many desktop panels. Owns the shared state
+//! (camera + view settings), routes media to the decoder / virtual mic, and
+//! relays the encoded stream to desktop panels for preview.
+
+use std::collections::HashMap;
+use std::net::{IpAddr, SocketAddr};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::Router;
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{ConnectInfo, Query, State};
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use bytes::Bytes;
+use futures_util::{SinkExt, StreamExt};
+use iruist_eptz::{Orientation, Viewport};
+use iruist_transport::meter::{Ewma, RateMeter};
+use serde_json::{Map, Value, json};
+use tokio::sync::{broadcast, mpsc};
+
+use crate::render::{View, parse_rotation};
+use crate::video::{self, VideoIn};
+use crate::{HTTP_PORT, HTTPS_PORT, audio};
+
+#[derive(Clone, Debug)]
+pub enum Out {
+    Text(String),
+    Bin(Bytes),
+}
+
+struct Phone {
+    id: u64,
+    tx: mpsc::UnboundedSender<Out>,
+    link: &'static str,
+    name: String,
+}
+
+struct Meters {
+    frames: RateMeter,
+    bits: RateMeter,
+    latency: Ewma,
+    last_video: Option<Instant>,
+}
+
+pub struct Hub {
+    state: Mutex<Map<String, Value>>,
+    caps: Mutex<Value>,
+    codec: Mutex<Option<String>>,
+    phone: Mutex<Option<Phone>>,
+    phone_stats: Mutex<Value>,
+    desks: broadcast::Sender<Out>,
+    video_tx: std::sync::mpsc::Sender<VideoIn>,
+    shared: Arc<video::Shared>,
+    audio: Mutex<Option<audio::AudioOut>>,
+    meters: Mutex<Meters>,
+    t0: Instant,
+    next_id: AtomicU64,
+    data_dir: PathBuf,
+    ips: Vec<IpAddr>,
+    out: (u32, u32),
+}
+
+
+
+fn default_state() -> Map<String, Value> {
+    let v = json!({
+        "ez": 1.0, "cx": 0.5, "cy": 0.5, "mirror": false, "flip": false, "rot": 0, "grid": false,
+        "deviceId": null, "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
+        "zoom": null, "torch": false, "ev": 0, "aeLock": false, "iso": 0, "shutter": 0,
+        "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
+        "mic": true, "stealth": false, "presets": []
+    });
+    match v {
+        Value::Object(m) => m,
+        _ => unreachable!(),
+    }
+}
+
+impl Hub {
+    pub fn start(out: (u32, u32), data_dir: PathBuf, ips: Vec<IpAddr>) -> Arc<Self> {
+        let shared = Arc::new(video::Shared {
+            view: Mutex::new(View::default()),
+            stats: Default::default(),
+            want_keyframe: Default::default(),
+            queued: Default::default(),
+        });
+        let (video_tx, video_rx) = std::sync::mpsc::channel();
+        {
+            let shared = shared.clone();
+            std::thread::Builder::new()
+                .name("decode".into())
+                .spawn(move || video::run(video_rx, shared, out.0, out.1))
+                .expect("spawn decode thread");
+        }
+        let mut state = default_state();
+        if let Ok(s) = std::fs::read_to_string(data_dir.join("presets.json")) {
+            if let Ok(v) = serde_json::from_str::<Value>(&s) {
+                state.insert("presets".into(), v);
+            }
+        }
+        let (desks, _) = broadcast::channel(512);
+        let hub = Arc::new(Self {
+            state: Mutex::new(state),
+            caps: Mutex::new(Value::Null),
+            codec: Mutex::new(None),
+            phone: Mutex::new(None),
+            phone_stats: Mutex::new(Value::Null),
+            desks,
+            video_tx,
+            shared,
+            audio: Mutex::new(None),
+            meters: Mutex::new(Meters {
+                frames: RateMeter::new(Duration::from_secs(1)),
+                bits: RateMeter::new(Duration::from_secs(1)),
+                latency: Ewma::default(),
+                last_video: None,
+            }),
+            t0: Instant::now(),
+            next_id: AtomicU64::new(1),
+            data_dir,
+            ips,
+            out,
+        });
+        hub.update_view();
+        // cpal streams are not Send on every backend: keep it on its own thread.
+        {
+            let hub = hub.clone();
+            std::thread::spawn(move || match audio::open(&["CABLE Input", "VB-Audio Virtual Cable", "Iruist"]) {
+                Ok(h) => {
+                    *hub.audio.lock().unwrap() = Some(h.out.clone());
+                    loop {
+                        std::thread::park();
+                    }
+                }
+                Err(e) => tracing::warn!(
+                    "virtual mic disabled: {e:#}. Outputs: {:?}",
+                    audio::find_device_names()
+                ),
+            });
+        }
+        tokio::spawn(stats_loop(hub.clone()));
+        hub
+    }
+
+    fn now_us(&self) -> u64 {
+        self.t0.elapsed().as_micros() as u64
+    }
+
+    fn state_msg(&self) -> String {
+        json!({"t": "state", "v": Value::Object(self.state.lock().unwrap().clone())}).to_string()
+    }
+
+    fn to_phone(&self, o: Out) {
+        if let Some(p) = &*self.phone.lock().unwrap() {
+            let _ = p.tx.send(o);
+        }
+    }
+
+    fn to_all(&self, s: String) {
+        let _ = self.desks.send(Out::Text(s.clone()));
+        self.to_phone(Out::Text(s));
+    }
+
+    fn request_keyframe(&self) {
+        self.to_phone(Out::Text(r#"{"t":"kf"}"#.into()));
+    }
+
+    fn update_view(&self) {
+        let st = self.state.lock().unwrap();
+        let f = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d) as f32;
+        let b = |k: &str| st.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let view = View {
+            viewport: Viewport { zoom: f("ez", 1.0), cx: f("cx", 0.5), cy: f("cy", 0.5) }.clamped(),
+            orientation: Orientation {
+                rotation: parse_rotation(st.get("rot").and_then(Value::as_i64).unwrap_or(0)),
+                mirror: b("mirror"),
+                flip: b("flip"),
+            },
+        };
+        *self.shared.view.lock().unwrap() = view;
+    }
+
+    fn apply_set(&self, v: Map<String, Value>) {
+        let presets_changed = v.contains_key("presets");
+        {
+            let mut st = self.state.lock().unwrap();
+            for (k, val) in v {
+                // Only known keys; ignore anything else.
+                if st.contains_key(&k) {
+                    st.insert(k, val);
+                }
+            }
+            // Clamp the viewport so every client sees the same legal value.
+            let f = |k: &str, d: f64| st.get(k).and_then(Value::as_f64).unwrap_or(d) as f32;
+            let vp = Viewport { zoom: f("ez", 1.0), cx: f("cx", 0.5), cy: f("cy", 0.5) }.clamped();
+            st.insert("ez".into(), json!(vp.zoom));
+            st.insert("cx".into(), json!(vp.cx));
+            st.insert("cy".into(), json!(vp.cy));
+            if presets_changed {
+                if let Some(p) = st.get("presets") {
+                    let _ = std::fs::write(self.data_dir.join("presets.json"), p.to_string());
+                }
+            }
+        }
+        self.update_view();
+        self.to_all(self.state_msg());
+    }
+
+    fn info(&self) -> Value {
+        let urls: Vec<String> = self.ips.iter().map(|ip| format!("https://{ip}:{HTTPS_PORT}/")).collect();
+        json!({
+            "urls": urls,
+            "usb": format!("http://localhost:{HTTP_PORT}/"),
+            "out": [self.out.0, self.out.1],
+            "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
+            "vcam": self.shared.stats.lock().unwrap().vcam,
+        })
+    }
+}
+
+async fn stats_loop(hub: Arc<Hub>) {
+    let mut tick = tokio::time::interval(Duration::from_millis(500));
+    let mut last_kf = Instant::now() - Duration::from_secs(1);
+    loop {
+        tick.tick().await;
+        if hub.shared.want_keyframe.swap(false, Ordering::Relaxed)
+            && last_kf.elapsed() > Duration::from_millis(300)
+        {
+            last_kf = Instant::now();
+            hub.request_keyframe();
+        }
+        let now = Instant::now();
+        let (fps, kbps, lat, stale) = {
+            let mut m = hub.meters.lock().unwrap();
+            (
+                m.frames.count_rate(now),
+                m.bits.rate(now) / 1000.0,
+                m.latency.get().unwrap_or(0.0),
+                m.last_video.is_none_or(|t| now.duration_since(t) > Duration::from_secs(2)),
+            )
+        };
+        let d = *hub.shared.stats.lock().unwrap();
+        let (link, name) = match &*hub.phone.lock().unwrap() {
+            Some(p) => (Some(p.link), Some(p.name.clone())),
+            None => (None, None),
+        };
+        let audio = hub.audio.lock().unwrap().as_ref().map(|a| (a.device.clone(), a.buffered_ms()));
+        let v = json!({
+            "t": "stats",
+            "v": {
+                "connected": link.is_some(),
+                "link": link, "phone": name,
+                "streaming": !stale,
+                "width": d.width, "height": d.height,
+                "fps": (fps * 10.0).round() / 10.0,
+                "kbps": kbps.round(),
+                // capture -> received on desktop, plus decode + render.
+                "latency": ((lat / 1000.0) as f32 + d.decode_ms + d.render_ms).round(),
+                "net_ms": (lat / 1000.0).round(),
+                "decode_ms": (d.decode_ms * 10.0).round() / 10.0,
+                "render_ms": (d.render_ms * 10.0).round() / 10.0,
+                "vcam": d.vcam, "vcam_in_use": d.vcam_in_use,
+                "out": [hub.out.0, hub.out.1],
+                "audio": audio.as_ref().map(|a| &a.0),
+                "audio_ms": audio.map(|a| a.1.round()),
+                "errors": d.errors,
+                "phone_stats": hub.phone_stats.lock().unwrap().clone(),
+            }
+        });
+        hub.to_all(v.to_string());
+    }
+}
+
+pub fn router(hub: Arc<Hub>) -> Router {
+    macro_rules! asset {
+        ($path:literal, $ty:literal) => {
+            get(|| async { ([(header::CONTENT_TYPE, $ty), (header::CACHE_CONTROL, "no-cache")], include_str!($path)) })
+        };
+    }
+    Router::new()
+        .route("/", asset!("../web/phone.html", "text/html; charset=utf-8"))
+        .route("/desk", asset!("../web/desk.html", "text/html; charset=utf-8"))
+        .route("/app.css", asset!("../web/app.css", "text/css"))
+        .route("/controls.js", asset!("../web/controls.js", "text/javascript"))
+        .route("/phone.js", asset!("../web/phone.js", "text/javascript"))
+        .route("/desk.js", asset!("../web/desk.js", "text/javascript"))
+        .route("/manifest.json", asset!("../web/manifest.json", "application/manifest+json"))
+        .route("/info", get(|State(h): State<Arc<Hub>>| async move { axum::Json(h.info()) }))
+        .route("/qr.svg", get(qr_svg))
+        .route("/ws", get(ws_handler))
+        .with_state(hub)
+}
+
+async fn qr_svg(State(hub): State<Arc<Hub>>) -> Response {
+    let url = hub
+        .ips
+        .first()
+        .map(|ip| format!("https://{ip}:{HTTPS_PORT}/"))
+        .unwrap_or_default();
+    let svg = qrcode::QrCode::new(url.as_bytes())
+        .map(|c| {
+            c.render::<qrcode::render::svg::Color>()
+                .min_dimensions(220, 220)
+                .quiet_zone(true)
+                .build()
+        })
+        .unwrap_or_default();
+    ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response()
+}
+
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    Query(q): Query<HashMap<String, String>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    State(hub): State<Arc<Hub>>,
+) -> Response {
+    let ws = ws.max_message_size(16 << 20).max_frame_size(16 << 20);
+    match q.get("role").map(String::as_str) {
+        Some("phone") => {
+            let name = q.get("name").cloned().unwrap_or_else(|| "Phone".into());
+            ws.on_upgrade(move |s| phone_session(hub, s, addr, name))
+        }
+        _ => ws.on_upgrade(move |s| desk_session(hub, s)),
+    }
+}
+
+fn parse_obj(t: &str) -> Option<Map<String, Value>> {
+    match serde_json::from_str::<Value>(t) {
+        Ok(Value::Object(m)) => Some(m),
+        _ => None,
+    }
+}
+
+/// Handle a text message common to phone and desk. Returns a direct reply.
+fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
+    match m.get("t").and_then(Value::as_str)? {
+        "set" => {
+            if let Some(Value::Object(v)) = m.get("v") {
+                hub.apply_set(v.clone());
+            }
+            None
+        }
+        "ping" => Some(json!({"t": "pong", "c": m.get("c"), "s": hub.now_us()}).to_string()),
+        "kf" => {
+            hub.request_keyframe();
+            None
+        }
+        _ => None,
+    }
+}
+
+async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name: String) {
+    let id = hub.next_id.fetch_add(1, Ordering::Relaxed);
+    let link = if addr.ip().is_loopback() { "USB" } else { "Wi-Fi" };
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    let old = hub.phone.lock().unwrap().replace(Phone { id, tx, link, name: name.clone() });
+    drop(old); // previous phone's session ends when its channel closes
+    tracing::info!("phone connected: {name} via {link} ({addr})");
+    let (mut sink, mut stream) = socket.split();
+    let _ = sink.send(Message::Text(hub.state_msg().into())).await;
+    let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": true, "link": link}).to_string()));
+
+    loop {
+        tokio::select! {
+            out = rx.recv() => {
+                let Some(out) = out else { break };
+                let msg = match out {
+                    Out::Text(s) => Message::Text(s.into()),
+                    Out::Bin(b) => Message::Binary(b),
+                };
+                if sink.send(msg).await.is_err() { break; }
+            }
+            msg = stream.next() => {
+                let Some(Ok(msg)) = msg else { break };
+                match msg {
+                    Message::Binary(b) => on_phone_binary(&hub, b),
+                    Message::Text(t) => {
+                        let Some(m) = parse_obj(&t) else { continue };
+                        match m.get("t").and_then(Value::as_str) {
+                            Some("caps") => {
+                                *hub.caps.lock().unwrap() = m.get("v").cloned().unwrap_or(Value::Null);
+                                let _ = hub.desks.send(Out::Text(t.to_string()));
+                            }
+                            Some("codec") => {
+                                *hub.codec.lock().unwrap() = m.get("v").and_then(Value::as_str).map(String::from);
+                                let _ = hub.desks.send(Out::Text(t.to_string()));
+                            }
+                            Some("pstats") => {
+                                *hub.phone_stats.lock().unwrap() = m.get("v").cloned().unwrap_or(Value::Null);
+                            }
+                            _ => {
+                                if let Some(r) = handle_common(&hub, &m) {
+                                    if sink.send(Message::Text(r.into())).await.is_err() { break; }
+                                }
+                            }
+                        }
+                    }
+                    Message::Close(_) => break,
+                    _ => {}
+                }
+            }
+        }
+    }
+    let mut p = hub.phone.lock().unwrap();
+    if p.as_ref().is_some_and(|p| p.id == id) {
+        *p = None;
+        let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": false}).to_string()));
+        tracing::info!("phone disconnected: {name}");
+    }
+}
+
+/// Binary frames from the phone:
+/// video `[1][flags][ts_us:u64 BE][annexb]`, audio `[2][rate:u32 BE][ts_us:u64 BE][s16le mono]`.
+fn on_phone_binary(hub: &Hub, b: Bytes) {
+    let now = Instant::now();
+    match b.first() {
+        Some(1) if b.len() > 10 => {
+            let key = b[1] & 1 != 0;
+            let ts = u64::from_be_bytes(b[2..10].try_into().unwrap());
+            {
+                let mut m = hub.meters.lock().unwrap();
+                m.frames.record(now, 1);
+                m.bits.record(now, b.len() as u64 * 8);
+                m.last_video = Some(now);
+                let rx = hub.now_us();
+                if ts > 0 && ts <= rx + 1_000_000 {
+                    let lat = rx.saturating_sub(ts) as f64;
+                    m.latency.update(lat, 0.1);
+                }
+            }
+            hub.shared.queued.fetch_add(1, Ordering::Relaxed);
+            let _ = hub.video_tx.send(VideoIn { keyframe: key, data: b.slice(10..) });
+            let _ = hub.desks.send(Out::Bin(b));
+        }
+        Some(2) if b.len() > 13 => {
+            let rate = u32::from_be_bytes(b[1..5].try_into().unwrap());
+            if let Some(a) = &*hub.audio.lock().unwrap() {
+                a.push(&b[13..], rate);
+            }
+        }
+        _ => {}
+    }
+}
+
+async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
+    let mut rx = hub.desks.subscribe();
+    let (mut sink, mut stream) = socket.split();
+    let mut init = vec![hub.state_msg(), json!({"t": "info", "v": hub.info()}).to_string()];
+    let caps = hub.caps.lock().unwrap().clone();
+    if !caps.is_null() {
+        init.push(json!({"t": "caps", "v": caps}).to_string());
+    }
+    if let Some(c) = hub.codec.lock().unwrap().clone() {
+        init.push(json!({"t": "codec", "v": c}).to_string());
+    }
+    let connected = hub.phone.lock().unwrap().as_ref().map(|p| p.link);
+    init.push(json!({"t": "phone", "connected": connected.is_some(), "link": connected}).to_string());
+    for s in init {
+        if sink.send(Message::Text(s.into())).await.is_err() {
+            return;
+        }
+    }
+    hub.request_keyframe();
+    loop {
+        tokio::select! {
+            out = rx.recv() => {
+                let msg = match out {
+                    Ok(Out::Text(s)) => Message::Text(s.into()),
+                    Ok(Out::Bin(b)) => Message::Binary(b),
+                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                        // Missed video: ask for a fresh keyframe.
+                        let _ = sink.send(Message::Text(r#"{"t":"resync"}"#.into())).await;
+                        hub.request_keyframe();
+                        continue;
+                    }
+                    Err(_) => break,
+                };
+                if sink.send(msg).await.is_err() { break; }
+            }
+            msg = stream.next() => {
+                let Some(Ok(msg)) = msg else { break };
+                if let Message::Text(t) = msg {
+                    if let Some(m) = parse_obj(&t) {
+                        if let Some(r) = handle_common(&hub, &m) {
+                            if sink.send(Message::Text(r.into())).await.is_err() { break; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

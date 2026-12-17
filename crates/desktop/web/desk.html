@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iruist</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="desk">
+<header class="deskbar">
+  <strong class="brand">Iruist</strong>
+  <span id="phone-pill" class="pill warn">No phone</span>
+  <span id="vcam-pill" class="pill">Camera</span>
+  <span id="mic-pill" class="pill">Mic</span>
+  <span class="spacer"></span>
+  <span id="stats" class="stats"></span>
+</header>
+<main class="deskmain">
+  <div class="stage">
+    <div class="preview-wrap">
+      <canvas id="view"></canvas>
+      <div id="connect" class="connect">
+        <h2>Connect your phone</h2>
+        <div class="connect-grid">
+          <img id="qr" alt="QR code" src="/qr.svg">
+          <ol>
+            <li>Phone and PC on the same Wi-Fi.</li>
+            <li>Scan the QR code, open it in <b>Chrome</b>.</li>
+            <li>Tap <i>Advanced → Proceed</i> on the certificate warning (first time only).</li>
+            <li>Tap <b>Start camera</b>.</li>
+          </ol>
+        </div>
+        <p class="hint">Or type: <code id="url"></code></p>
+        <p class="hint">USB: <code>adb reverse tcp:47821 tcp:47821</code>, then open <code>http://localhost:47821</code> on the phone.</p>
+      </div>
+    </div>
+    <div class="detail" id="detail"></div>
+  </div>
+  <aside class="side"><div id="panel" class="panel"></div></aside>
+</main>
+<script type="module" src="/desk.js"></script>
+</body>
+</html>

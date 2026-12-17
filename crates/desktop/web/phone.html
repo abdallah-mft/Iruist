@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<link rel="manifest" href="/manifest.json">
+<title>Iruist Camera</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="phone">
+<video id="src" muted playsinline autoplay hidden></video>
+<canvas id="view"></canvas>
+
+<div class="topbar">
+  <span id="status" class="pill warn">Not started</span>
+  <span id="stats" class="stats"></span>
+  <span id="zoom-badge" class="pill">1.0x</span>
+</div>
+
+<div class="dock">
+  <button id="btn-lens" class="round" title="Switch lens">Lens</button>
+  <button id="btn-torch" class="round" title="Flashlight">Light</button>
+  <button id="btn-recenter" class="round" title="Recenter">Center</button>
+  <button id="btn-stealth" class="round" title="Black screen">Dark</button>
+  <button id="btn-settings" class="round primary" title="Settings">Settings</button>
+</div>
+
+<aside id="sheet" class="sheet">
+  <header><h2>Settings</h2><button id="sheet-close" class="btn">Done</button></header>
+  <div id="panel" class="panel"></div>
+</aside>
+
+<div id="intro" class="intro">
+  <h1>Iruist</h1>
+  <p>Use this phone as your computer's webcam and microphone.</p>
+  <button id="start" class="btn primary big">Start camera</button>
+  <p id="intro-note" class="hint">Keep this page open. Mount the phone in landscape.</p>
+</div>
+
+<div id="stealth" class="stealth" hidden><span>Streaming · double-tap to wake</span></div>
+<script type="module" src="/phone.js"></script>
+</body>
+</html>
