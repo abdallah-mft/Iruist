@@ -148,6 +148,7 @@ fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
                             tracing::warn!(n, key = pkt.keyframe, bytes = pkt.data.len(), "decode error: {e}");
                         }
                         synced = false;
+                        dec.note_error();
                         if let Ok(d) = MfDecoder::new() {
                             dec = d;
                         }
