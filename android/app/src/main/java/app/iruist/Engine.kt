@@ -172,6 +172,9 @@ object Engine {
     }
 
     private fun onLinkOpen() {
+        java.io.File(app.filesDir, "crash.txt").takeIf { it.exists() }?.let { f ->
+            if (link?.sendText(JSONObject().put("t", "crash").put("v", f.readText().take(16000))) == true) f.delete()
+        }
         _status.value = _status.value.copy(phase = Phase.Live)
         sentCodec = null
         needKey = true

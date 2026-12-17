@@ -61,12 +61,23 @@ pub struct Hub {
     next_id: AtomicU64,
     /// When the last keyframe request went to the phone (hub clock, us).
     last_kf_us: AtomicU64,
+    /// Camera settings changed since they were last saved for the connected phone.
+    settings_dirty: std::sync::atomic::AtomicBool,
+    /// Wakes the audio thread to reopen the mic output.
+    audio_cmd: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     data_dir: PathBuf,
     ips: Mutex<Vec<IpAddr>>,
     out: (u32, u32),
 }
 
 
+
+/// Camera settings remembered per phone (by model name) in phones.json.
+const CAMERA_KEYS: &[&str] = &[
+    "deviceId", "width", "height", "fps", "bitrate", "codec", "ev", "aeLock", "iso", "shutter", "focus",
+    "focusDistance", "wb", "kelvin", "flicker", "ois", "eis", "nr", "sharp", "fpsLock", "abr", "mic", "noise",
+    "mirror", "flip", "rot", "autoframe",
+];
 
 fn default_state() -> Map<String, Value> {
     let v = json!({
@@ -76,7 +87,7 @@ fn default_state() -> Map<String, Value> {
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
         "fpsLock": true, "autoframe": false, "abr": true,
         "flicker": "auto", "ois": true, "eis": false, "nr": "fast", "sharp": "fast",
-        "mic": true, "noise": true, "stealth": false, "presets": []
+        "mic": true, "noise": true, "stealth": false, "presets": [], "profiles": [], "micOut": ""
     });
     match v {
         Value::Object(m) => m,
@@ -102,9 +113,11 @@ impl Hub {
                 .expect("spawn decode thread");
         }
         let mut state = default_state();
-        if let Ok(s) = std::fs::read_to_string(data_dir.join("presets.json")) {
-            if let Ok(v) = serde_json::from_str::<Value>(&s) {
-                state.insert("presets".into(), v);
+        for key in ["presets", "profiles", "micOut"] {
+            if let Ok(s) = std::fs::read_to_string(data_dir.join(format!("{key}.json"))) {
+                if let Ok(v) = serde_json::from_str::<Value>(&s) {
+                    state.insert(key.into(), v);
+                }
             }
         }
         let (desks, _) = broadcast::channel(512);
@@ -127,6 +140,8 @@ impl Hub {
             t0: Instant::now(),
             next_id: AtomicU64::new(1),
             last_kf_us: AtomicU64::new(0),
+            settings_dirty: Default::default(),
+            audio_cmd: Mutex::new(None),
             data_dir,
             ips: Mutex::new(ips),
             out,
@@ -135,17 +150,39 @@ impl Hub {
         // cpal streams are not Send on every backend: keep it on its own thread.
         {
             let hub = hub.clone();
-            std::thread::spawn(move || match audio::open(&["CABLE Input", "VB-Audio Virtual Cable", "Iruist"]) {
-                Ok(h) => {
-                    *hub.audio.lock().unwrap() = Some(h.out.clone());
-                    loop {
-                        std::thread::park();
+            let (tx, rx) = std::sync::mpsc::channel::<()>();
+            *hub.audio_cmd.lock().unwrap() = Some(tx);
+            std::thread::spawn(move || {
+                // Reopens when the chosen output changes, and retries every 10 s while none is
+                // found (VB-Cable installed while the app runs).
+                let mut warned = false;
+                loop {
+                    let pick = hub.state.lock().unwrap().get("micOut").and_then(Value::as_str).unwrap_or("").to_string();
+                    let needles: Vec<&str> = if pick.is_empty() { vec!["CABLE Input", "VB-Audio Virtual Cable", "Iruist"] } else { vec![pick.as_str()] };
+                    let handle = match audio::open(&needles) {
+                        Ok(h) => {
+                            tracing::info!("virtual mic plays into {}", h.out.device);
+                            *hub.audio.lock().unwrap() = Some(h.out.clone());
+                            warned = false;
+                            Some(h)
+                        }
+                        Err(e) => {
+                            if !warned {
+                                tracing::warn!("virtual mic disabled: {e:#}. Outputs: {:?}", audio::find_device_names());
+                                warned = true;
+                            }
+                            *hub.audio.lock().unwrap() = None;
+                            None
+                        }
+                    };
+                    let wait = if handle.is_some() { std::time::Duration::from_secs(3600 * 24) } else { std::time::Duration::from_secs(10) };
+                    match rx.recv_timeout(wait) {
+                        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+                        _ => {}
                     }
+                    *hub.audio.lock().unwrap() = None;
+                    drop(handle);
                 }
-                Err(e) => tracing::warn!(
-                    "virtual mic disabled: {e:#}. Outputs: {:?}",
-                    audio::find_device_names()
-                ),
             });
         }
         tokio::spawn(stats_loop(hub.clone()));
@@ -202,6 +239,11 @@ impl Hub {
 
     fn apply_set(&self, v: Map<String, Value>) {
         let presets_changed = v.contains_key("presets");
+        let profiles_changed = v.contains_key("profiles");
+        let mic_out_changed = v.contains_key("micOut");
+        if v.keys().any(|k| CAMERA_KEYS.contains(&k.as_str())) {
+            self.settings_dirty.store(true, Ordering::Relaxed);
+        }
         {
             let mut st = self.state.lock().unwrap();
             for (k, val) in v {
@@ -221,9 +263,56 @@ impl Hub {
                     let _ = std::fs::write(self.data_dir.join("presets.json"), p.to_string());
                 }
             }
+            if mic_out_changed {
+                if let Some(p) = st.get("micOut") {
+                    let _ = std::fs::write(self.data_dir.join("micOut.json"), p.to_string());
+                }
+            }
+            if profiles_changed {
+                if let Some(p) = st.get("profiles") {
+                    let _ = std::fs::write(self.data_dir.join("profiles.json"), p.to_string());
+                }
+            }
         }
         self.update_view();
         self.to_all(self.state_msg());
+        if mic_out_changed {
+            if let Some(tx) = &*self.audio_cmd.lock().unwrap() {
+                let _ = tx.send(());
+            }
+        }
+    }
+
+    fn phones_file(&self) -> PathBuf {
+        self.data_dir.join("phones.json")
+    }
+
+    /// The connected phone's settings to disk (called from the stats loop when they changed).
+    fn save_phone_settings(&self) {
+        let Some(name) = self.phone.lock().unwrap().as_ref().map(|p| p.name.clone()) else { return };
+        let mut all: Map<String, Value> = std::fs::read(self.phones_file())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let st = self.state.lock().unwrap();
+        let mine: Map<String, Value> =
+            CAMERA_KEYS.iter().filter_map(|k| st.get(*k).map(|v| (k.to_string(), v.clone()))).collect();
+        drop(st);
+        all.insert(name, Value::Object(mine));
+        let _ = std::fs::write(self.phones_file(), Value::Object(all).to_string());
+    }
+
+    /// A phone connected: bring back what it used last time.
+    fn restore_phone_settings(&self, name: &str) {
+        let saved = std::fs::read(self.phones_file())
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Map<String, Value>>(&b).ok())
+            .and_then(|mut all| all.remove(name));
+        if let Some(Value::Object(v)) = saved {
+            tracing::info!("restoring saved settings for {name}");
+            self.apply_set(v);
+            self.settings_dirty.store(false, Ordering::Relaxed);
+        }
     }
 
     /// Auto-framing: keep the face a bit above center at ~28% of the picture height.
@@ -279,6 +368,7 @@ impl Hub {
             "usb": format!("http://localhost:{HTTP_PORT}/"),
             "out": [self.out.0, self.out.1],
             "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
+            "outputs": audio::find_device_names(),
             "vcam": self.shared.stats.lock().unwrap().vcam,
         })
     }
@@ -290,6 +380,9 @@ async fn stats_loop(hub: Arc<Hub>) {
         tick.tick().await;
         if hub.shared.want_keyframe.swap(false, Ordering::Relaxed) {
             hub.request_keyframe();
+        }
+        if hub.settings_dirty.swap(false, Ordering::Relaxed) {
+            hub.save_phone_settings();
         }
         let now = Instant::now();
         let (fps, kbps, lat, stale) = {
@@ -460,6 +553,11 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
             let _ = hub.desks.send(Out::Text(json!({"t": "tap", "x": x, "y": y}).to_string()));
             None
         }
+        // The phone app crashed last time: keep its report in our log.
+        "crash" => {
+            tracing::error!("phone app crash report:\n{}", m.get("v").and_then(serde_json::Value::as_str).unwrap_or(""));
+            None
+        }
         // Largest face from the phone's detector: auto-framing moves the digital camera to it.
         "face" => {
             hub.auto_frame(m.get("v"));
@@ -481,6 +579,7 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
     let old = hub.phone.lock().unwrap().replace(Phone { id, tx, link, name: name.clone() });
     drop(old); // previous phone's session ends when its channel closes
     tracing::info!("phone connected: {name} via {link} ({addr})");
+    hub.restore_phone_settings(&name);
     let (mut sink, mut stream) = socket.split();
     let _ = sink.send(Message::Text(hub.state_msg().into())).await;
     let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": true, "link": link}).to_string()));

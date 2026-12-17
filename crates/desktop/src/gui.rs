@@ -446,6 +446,11 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
             Event::UserEvent(UserEvent::Hotkey(HK_BUBBLE)) => toggle_bubble = true,
             Event::UserEvent(UserEvent::Hotkey(HK_THROUGH)) => toggle_through = true,
             Event::UserEvent(UserEvent::Desk(m)) if m == "bubble" => toggle_bubble = true,
+            Event::UserEvent(UserEvent::Desk(m)) if m == "logs" => {
+                // Explorer with the log selected, ready to attach to a bug report.
+                let log = crate::data_dir().join("iruist.log");
+                let _ = std::process::Command::new("explorer").arg(format!("/select,{}", log.display())).spawn();
+            }
             Event::UserEvent(UserEvent::Bubble(m)) => {
                 if let Some(b) = &bubble {
                     let mut it = m.split(':');

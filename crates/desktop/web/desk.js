@@ -65,6 +65,7 @@ function onText(m) {
     case 'info':
       $('#url').textContent = (m.v.urls || [])[0] || '';
       $('#qr').src = '/qr.svg?' + Date.now();
+      panel.setOutputs(m.v.outputs);
       break;
   }
 }

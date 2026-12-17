@@ -43,6 +43,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A crash is saved and sent to the PC log on the next connection.
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        val crashFile = java.io.File(filesDir, "crash.txt")
+        Thread.setDefaultUncaughtExceptionHandler { t, ex ->
+            runCatching { crashFile.writeText("${android.os.Build.MODEL} Android ${android.os.Build.VERSION.RELEASE} thread ${t.name}\n${android.util.Log.getStackTraceString(ex)}") }
+            prev?.uncaughtException(t, ex)
+        }
         Engine.init(this)
         app.iruist.ui.Theme.init(this)
         app.iruist.ui.Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES

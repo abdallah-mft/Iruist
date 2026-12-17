@@ -260,7 +260,7 @@ const fill = (input) => {
  * Returns update(state, caps) to refresh values without stealing an active drag.
  */
 export function buildPanel(root, send, { role }) {
-  let state = {}, caps = null, capsKey = '';
+  let state = {}, caps = null, capsKey = '', outputs = [];
   const live = new Map();
   let dragging = null;
   const pendingSend = new Map();
@@ -322,6 +322,51 @@ export function buildPanel(root, send, { role }) {
     const t = (caps && caps.track) || {};
     const devices = (caps && caps.devices) || [];
     const modes = (caps && caps.modes) || [];
+
+    // Profiles: one click sets several camera settings at once.
+    const PROFILE_KEYS = ['width', 'height', 'fps', 'bitrate', 'ev', 'iso', 'shutter', 'focus', 'wb', 'kelvin', 'flicker', 'ois', 'eis', 'nr', 'sharp', 'fpsLock', 'abr', 'autoframe'];
+    const pickMode = (maxH, fps) => modes.filter((m) => m.h <= maxH && m.fps === fps).sort((a, b) => b.h - a.h)[0];
+    const best = (fps) => modes.filter((m) => m.fps === fps).sort((a, b) => b.h - a.h)[0];
+    const has = (list, v) => Array.isArray(list) && list.includes(v);
+    const builtIn = [];
+    if (modes.length) {
+      const maxBr = (caps && caps.maxBitrate) || 40000;
+      const m1080 = pickMode(1080, 30) || modes[0];
+      const meeting = { width: m1080.w, height: m1080.h, fps: m1080.fps, bitrate: Math.min(maxBr, 8000), fpsLock: true, iso: 0, shutter: 0 };
+      if (has(t.noiseReduction, 'fast')) meeting.nr = 'fast';
+      if (t.faces) meeting.autoframe = true;
+      const top = best(60) || best(30) || modes[0];
+      const recording = { width: top.w, height: top.h, fps: top.fps, fpsLock: true, autoframe: false, iso: 0, shutter: 0,
+        bitrate: Math.min(maxBr, top.w >= 3840 ? 50000 : top.w >= 2560 ? 30000 : top.fps > 30 ? 20000 : 14000) };
+      if (has(t.noiseReduction, 'hq')) recording.nr = 'hq';
+      if (has(t.edge, 'hq')) recording.sharp = 'hq';
+      const low = { width: m1080.w, height: m1080.h, fps: 30, fpsLock: false, iso: 0, shutter: 0, bitrate: Math.min(maxBr, 10000) };
+      if (has(t.noiseReduction, 'hq')) low.nr = 'hq';
+      builtIn.push(['Meeting', meeting], ['Recording', recording], ['Low light', low]);
+    }
+    const plist = h('div', { class: 'presets' });
+    live.set('profiles#p', {
+      set: (items) => {
+        plist.replaceChildren(
+          ...builtIn.map(([name, p]) => h('span', { class: 'preset' }, h('button', { type: 'button', title: `Apply ${name}`, onclick: () => send(p) }, name))),
+          ...(items || []).map((p, i) => h('span', { class: 'preset' },
+            h('button', { type: 'button', title: `Apply ${p.name}`, onclick: () => send(p.v) }, p.name),
+            h('button', { type: 'button', class: 'x', title: `Delete ${p.name}`, onclick: () => send({ profiles: (state.profiles || []).filter((_, j) => j !== i) }) }, icon('x')))));
+      },
+    });
+    const pname = h('input', { type: 'text', maxlength: 24, placeholder: 'Profile name', 'aria-label': 'Profile name' });
+    const psave = () => {
+      const list = state.profiles || [];
+      if (list.length >= 12) return;
+      const v = {};
+      for (const k of PROFILE_KEYS) if (k in state) v[k] = state[k];
+      send({ profiles: [...list, { name: (pname.value.trim() || `Profile ${list.length + 1}`).slice(0, 24), v }] });
+      pname.value = '';
+    };
+    pname.addEventListener('keydown', (e) => { if (e.key === 'Enter') psave(); });
+    root.append(group('Profiles', plist,
+      h('div', { class: 'preset-new' }, pname, h('button', { type: 'button', class: 'btn', onclick: psave }, icon('plus'), 'Save current')),
+      h('p', { class: 'hint' }, 'Settings are also remembered for each phone')));
 
     // Lens
     const cam = [];
@@ -430,6 +475,9 @@ export function buildPanel(root, send, { role }) {
     root.append(group('Phone',
       toggle('mic', 'Microphone'),
       ...(caps && caps.native ? [toggle('noise', 'Voice cleanup (echo and noise)')] : []),
+      ...(role === 'desk' && outputs.length ? [select('micOut', 'Mic plays into', [['', 'Auto (VB-Cable)'], ...outputs.map((o) => [o, o])])] : []),
+      ...(role === 'desk' ? [h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('plus'), 'Open logs'))] : []),
+      ...(role === 'desk' ? [h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com')] : []),
       toggle('stealth', 'Black screen')));
   }
 
@@ -449,7 +497,9 @@ export function buildPanel(root, send, { role }) {
       } else if (kind === 'g') {
         c.set(s[key]);
       } else if (kind === 'p') {
-        c.set(s[key]);
+        // Lists rebuild only when they change, not on every pan/zoom update.
+        const j = JSON.stringify(s[key] || []);
+        if (j !== c.last) { c.last = j; c.set(s[key]); }
       } else {
         c.set(s[key]);
         if (c.enable) {
@@ -463,6 +513,11 @@ export function buildPanel(root, send, { role }) {
   }
 
   return {
+    /** Audio outputs on this PC, for the mic picker (desk only). */
+    setOutputs(list) {
+      const next = Array.isArray(list) ? list : [];
+      if (JSON.stringify(next) !== JSON.stringify(outputs)) { outputs = next; live.clear(); render(); refresh(); }
+    },
     update(newState, newCaps) {
       if (newState) state = newState;
       if (newCaps !== undefined) {

@@ -118,9 +118,19 @@ fn init_logging(console: bool) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
     if console || cfg!(debug_assertions) {
         tracing_subscriber::fmt().with_env_filter(filter).init();
-    } else if let Ok(f) = std::fs::File::create(data_dir().join("iruist.log")) {
-        tracing_subscriber::fmt().with_env_filter(filter).with_ansi(false).with_writer(std::sync::Mutex::new(f)).init();
+    } else {
+        // Keep the previous run's log (it holds the crash, if there was one).
+        let log = data_dir().join("iruist.log");
+        let _ = std::fs::rename(&log, data_dir().join("iruist.prev.log"));
+        if let Ok(f) = std::fs::File::create(log) {
+            tracing_subscriber::fmt().with_env_filter(filter).with_ansi(false).with_writer(std::sync::Mutex::new(f)).init();
+        }
     }
+    // Panics go to the log with a backtrace, not into the void of a windowless app.
+    std::panic::set_hook(Box::new(|info| {
+        let bt = std::backtrace::Backtrace::force_capture();
+        tracing::error!("crash: {info}\n{bt}");
+    }));
 }
 
 async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
