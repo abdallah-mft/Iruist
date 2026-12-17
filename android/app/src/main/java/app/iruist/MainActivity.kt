@@ -1,0 +1,127 @@
+package app.iruist
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Bundle
+import android.view.Surface
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import app.iruist.ui.IruistApp
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    private lateinit var discovery: Discovery
+    private val hasCamera = mutableStateOf(false)
+    private var autoUsb = false
+    private var autoTried = false
+    private val prefs by lazy { getSharedPreferences("iruist", MODE_PRIVATE) }
+
+    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        hasCamera.value = granted(Manifest.permission.CAMERA)
+    }
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) = reportRotation()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Engine.init(this)
+        discovery = Discovery(this)
+        enableEdgeToEdge()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        hasCamera.value = granted(Manifest.permission.CAMERA)
+        autoUsb = intent?.getBooleanExtra("usb", false) == true
+        if (!hasCamera.value) requestPermissions()
+
+        setContent {
+            val hosts by discovery.hosts.collectAsState()
+            IruistApp(hosts, hasCamera.value, ::requestPermissions, ::connect)
+        }
+
+        // Auto-connect: USB launch from the PC, or the PC used last time.
+        lifecycleScope.launch {
+            discovery.hosts.collectLatest { hosts ->
+                if (autoTried || !hasCamera.value || Engine.status.value.phase != Phase.Idle) return@collectLatest
+                val usb = hosts.firstOrNull { it.usb }
+                val last = prefs.getString("last", null)
+                val pick = when {
+                    autoUsb && usb != null -> usb
+                    usb != null && last == "usb" -> usb
+                    else -> hosts.firstOrNull { !it.usb && it.address == last }
+                }
+                if (pick != null) { autoTried = true; connect(pick) }
+            }
+        }
+        // Brightness follows black-screen mode: pixels off and backlight at minimum.
+        lifecycleScope.launch {
+            Engine.state.collectLatest { s ->
+                val lp = window.attributes
+                val want = if (s.optBoolean("stealth")) 0.01f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                if (lp.screenBrightness != want) { lp.screenBrightness = want; window.attributes = lp }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("usb", false)) {
+            autoUsb = true
+            autoTried = false
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        discovery.start()
+        getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, null)
+        reportRotation()
+    }
+
+    override fun onStop() {
+        discovery.stop()
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
+        super.onStop()
+    }
+
+    private fun reportRotation() {
+        @Suppress("DEPRECATION")
+        val r = (if (Build.VERSION.SDK_INT >= 30) display?.rotation else windowManager.defaultDisplay.rotation) ?: Surface.ROTATION_90
+        Engine.onDisplayRotation(when (r) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 })
+    }
+
+    private fun connect(h: Host) {
+        if (!hasCamera.value) return requestPermissions()
+        prefs.edit().putString("last", if (h.usb) "usb" else h.address).apply()
+        Engine.connect(h)
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun requestPermissions() {
+        val list = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
+        permissions.launch(list.toTypedArray())
+    }
+}
