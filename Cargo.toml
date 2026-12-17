@@ -21,6 +21,10 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time",
 tracing = "0.1"
 
 [profile.release]
+panic = "abort"
+
+# Smaller, slower-to-link build for publishing releases.
+[profile.dist]
+inherits = "release"
 lto = "thin"
 codegen-units = 1
-panic = "abort"
