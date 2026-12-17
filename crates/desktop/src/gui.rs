@@ -1,5 +1,5 @@
 //! Native app window (WebView2 via wry) plus tray icon. Closing the window
-//! hides it to the tray so the virtual camera keeps running.
+//! quits the app.
 
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
@@ -113,7 +113,10 @@ pub fn run(url: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
                     .build()
                     .ok();
             }
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => window.set_visible(false),
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+                tray.take();
+                *flow = ControlFlow::Exit;
+            }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == quit_id => {
                 tray.take();
                 *flow = ControlFlow::Exit;
