@@ -13,6 +13,8 @@ let restatePause = null;
 const video = createVideo(conn, () => kick());
 restatePause = pauseWhenHidden(conn, video);
 const panel = buildPanel($('#panel'), send, { role: 'desk' });
+window.__iruistAutostart = (on) => panel.setAutostart(on);
+try { window.ipc.postMessage('ready'); } catch {}
 attachGestures(canvas, () => state, (vp) => send(vp));
 
 // Click (no drag) on the preview: focus and expose there. Double-click still recenters.

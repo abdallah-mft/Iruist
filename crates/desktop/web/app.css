@@ -72,7 +72,7 @@ svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
 
 /* inspector panel */
 .panel { display: flex; flex-direction: column; transition: opacity 150ms var(--ease); }
-.panel.off { opacity: 0.4; pointer-events: none; }
+.panel.off > .group:not(.pc) { opacity: 0.4; pointer-events: none; }
 .group { padding: 14px 0 16px; border-top: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
 .group:first-child { border-top: 0; padding-top: 0; }
 .group h3 { margin: 0 0 6px; font: 700 20px/1.2 var(--hand); }

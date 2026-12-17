@@ -260,7 +260,7 @@ const fill = (input) => {
  * Returns update(state, caps) to refresh values without stealing an active drag.
  */
 export function buildPanel(root, send, { role }) {
-  let state = {}, caps = null, capsKey = '', outputs = [];
+  let state = {}, caps = null, capsKey = '', outputs = [], autostart = false;
   const live = new Map();
   let dragging = null;
   const pendingSend = new Map();
@@ -475,10 +475,19 @@ export function buildPanel(root, send, { role }) {
     root.append(group('Phone',
       toggle('mic', 'Microphone'),
       ...(caps && caps.native ? [toggle('noise', 'Voice cleanup (echo and noise)')] : []),
-      ...(role === 'desk' && outputs.length ? [select('micOut', 'Mic plays into', [['', 'Auto (VB-Cable)'], ...outputs.map((o) => [o, o])])] : []),
-      ...(role === 'desk' ? [h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('plus'), 'Open logs'))] : []),
-      ...(role === 'desk' ? [h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com')] : []),
       toggle('stealth', 'Black screen')));
+
+    // This PC: usable even with no phone connected.
+    if (role === 'desk') {
+      const g = group('This PC',
+      ...(outputs.length ? [select('micOut', 'Mic plays into', [['', 'Auto (VB-Cable)'], ...outputs.map((o) => [o, o])])] : []),
+      toggle('__autostart', 'Start with Windows (in the tray)', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('plus'), 'Open logs')),
+      h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com'),
+      );
+      g.classList.add('pc');
+      root.append(g);
+    }
   }
 
   function refresh() {
@@ -489,6 +498,7 @@ export function buildPanel(root, send, { role }) {
         if (key === 'iso') c.set(!s.iso);
         else if (key === 'shutter') c.set(!s.shutter);
         else if (key === 'focus') c.set(s.focus !== 'manual');
+        else if (key === '__autostart') c.set(autostart);
         else c.set(s[key]);
       } else if (kind === 's') {
         if (key === 'wb') c.set(s.wb === 'auto' ? 'auto' : (WB_PRESETS.some(([v]) => +v === s.kelvin) ? String(s.kelvin) : 'manual'));
@@ -514,6 +524,7 @@ export function buildPanel(root, send, { role }) {
 
   return {
     /** Audio outputs on this PC, for the mic picker (desk only). */
+    setAutostart(on) { autostart = !!on; refresh(); },
     setOutputs(list) {
       const next = Array.isArray(list) ? list : [];
       if (JSON.stringify(next) !== JSON.stringify(outputs)) { outputs = next; live.clear(); render(); refresh(); }

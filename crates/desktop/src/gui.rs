@@ -324,7 +324,59 @@ fn icon_rgba(size: u32) -> Vec<u8> {
     px
 }
 
-pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> {
+const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+/// Start with Windows (current user, no admin): a Run entry that opens Iruist in the tray.
+#[cfg(windows)]
+fn set_autostart(on: bool) {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
+    let key = wide(RUN_KEY);
+    let name = wide("Iruist");
+    unsafe {
+        if on {
+            let Ok(exe) = std::env::current_exe() else { return };
+            let cmd = wide(&format!("\"{}\" --tray", exe.display()));
+            let _ = RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                PCWSTR(key.as_ptr()),
+                PCWSTR(name.as_ptr()),
+                REG_SZ.0,
+                Some(cmd.as_ptr() as *const _),
+                (cmd.len() * 2) as u32,
+            );
+        } else {
+            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()));
+        }
+    }
+}
+
+#[cfg(windows)]
+fn autostart_on() -> bool {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
+    let key = wide(RUN_KEY);
+    let name = wide("Iruist");
+    let mut size = 0u32;
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()), RRF_RT_REG_SZ, None, None, Some(&mut size)).is_ok() }
+}
+
+#[cfg(not(windows))]
+fn set_autostart(_: bool) {}
+#[cfg(not(windows))]
+fn autostart_on() -> bool {
+    false
+}
+
+fn tell_autostart(webview: &wry::WebView) {
+    let _ = webview.evaluate_script(&format!("window.__iruistAutostart && window.__iruistAutostart({})", autostart_on()));
+}
+
+pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) -> anyhow::Result<()> {
     let url = format!("{base}/desk");
     let bubble_url = format!("{base}/bubble");
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
@@ -349,6 +401,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
         .with_inner_size(LogicalSize::new(1320.0, 840.0))
         .with_min_inner_size(LogicalSize::new(880.0, 560.0))
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok())
+        .with_visible(!start_hidden)
         .build(&event_loop)?;
     let p3 = event_loop.create_proxy();
     let webview = WebViewBuilder::new()
@@ -364,7 +417,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
     let proxy = event_loop.create_proxy();
     let mut spot = load_spot();
     let mut bubble: Option<BubbleWin> = None;
-    let mut main_hidden = false;
+    let mut main_hidden = start_hidden;
 
     let menu = Menu::new();
     let show = MenuItem::new("Open Iruist", true, None);
@@ -446,6 +499,15 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
             Event::UserEvent(UserEvent::Hotkey(HK_BUBBLE)) => toggle_bubble = true,
             Event::UserEvent(UserEvent::Hotkey(HK_THROUGH)) => toggle_through = true,
             Event::UserEvent(UserEvent::Desk(m)) if m == "bubble" => toggle_bubble = true,
+            // Page loaded: tell it whether its window is shown and about autostart.
+            Event::UserEvent(UserEvent::Desk(m)) if m == "ready" => {
+                tell_hidden(&webview, main_hidden);
+                tell_autostart(&webview);
+            }
+            Event::UserEvent(UserEvent::Desk(m)) if m.starts_with("autostart:") => {
+                set_autostart(m == "autostart:on");
+                tell_autostart(&webview);
+            }
             Event::UserEvent(UserEvent::Desk(m)) if m == "logs" => {
                 // Explorer with the log selected, ready to attach to a bug report.
                 let log = crate::data_dir().join("iruist.log");
@@ -477,11 +539,19 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                 window.set_visible(true);
                 window.set_minimized(false);
                 window.set_focus();
+                if main_hidden {
+                    main_hidden = false;
+                    tell_hidden(&webview, false);
+                }
             }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == show_id => {
                 window.set_visible(true);
                 window.set_minimized(false);
                 window.set_focus();
+                if main_hidden {
+                    main_hidden = false;
+                    tell_hidden(&webview, false);
+                }
             }
             Event::UserEvent(UserEvent::Tray(TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -491,6 +561,10 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                 window.set_visible(true);
                 window.set_minimized(false);
                 window.set_focus();
+                if main_hidden {
+                    main_hidden = false;
+                    tell_hidden(&webview, false);
+                }
             }
             _ => {}
         }
