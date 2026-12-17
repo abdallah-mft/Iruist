@@ -7,6 +7,7 @@
 mod audio;
 mod gui;
 mod hub;
+mod mfdec;
 mod render;
 mod usb;
 mod vcam;

@@ -7,10 +7,9 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use iruist_eptz::Smoother;
-use openh264::decoder::Decoder;
-use openh264::formats::YUVSource;
 
-use crate::render::{View, Yuv, render_bgr};
+use crate::mfdec::MfDecoder;
+use crate::render::{View, render_bgr};
 use crate::vcam::VirtualCamera;
 
 pub struct VideoIn {
@@ -48,7 +47,13 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
     };
     shared.stats.lock().unwrap().vcam = vcam.is_some();
     let mut out = vec![0u8; (out_w * out_h * 3) as usize];
-    let mut dec = Decoder::new().expect("openh264 decoder");
+    let mut dec = match MfDecoder::new() {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::error!("H.264 decoder unavailable: {e}");
+            return;
+        }
+    };
     let mut synced = false;
     let mut smoother = Smoother::new(Default::default(), 0.12);
     let mut last_render = Instant::now();
@@ -67,32 +72,35 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
                 let t = Instant::now();
                 // Render only the newest frame when the decoder falls behind.
                 let more_queued = shared.queued.load(Ordering::Relaxed) > 0;
-                match dec.decode(&pkt.data) {
-                    Ok(Some(yuv)) => {
-                        decode_ewma = decode_ewma * 0.9 + t.elapsed().as_secs_f32() * 100.0;
-                        if !more_queued {
-                            let (w, h) = yuv.dimensions();
-                            let (sy, su, _) = yuv.strides();
-                            let mut view = *shared.view.lock().unwrap();
-                            smoother.set_target(view.viewport);
-                            let now = Instant::now();
-                            view.viewport = smoother.step(now.duration_since(last_render).as_secs_f32().min(0.1));
-                            last_render = now;
-                            let t2 = Instant::now();
-                            let src = Yuv { w, h, y: yuv.y(), u: yuv.u(), v: yuv.v(), sy, suv: su };
-                            render_bgr(&src, view, &mut out, out_w as usize, out_h as usize);
-                            if let Some(v) = &vcam {
-                                v.send(&out);
-                            }
-                            render_ewma = render_ewma * 0.9 + t2.elapsed().as_secs_f32() * 100.0;
-                            let mut s = shared.stats.lock().unwrap();
-                            s.width = w as u32;
-                            s.height = h as u32;
-                            s.decode_ms = decode_ewma;
-                            s.render_ms = render_ewma;
+                let mut got = false;
+                let r = dec.decode(&pkt.data, |src| {
+                    got = true;
+                    if more_queued {
+                        return;
+                    }
+                    let mut view = *shared.view.lock().unwrap();
+                    smoother.set_target(view.viewport);
+                    let now = Instant::now();
+                    view.viewport = smoother.step(now.duration_since(last_render).as_secs_f32().min(0.1));
+                    last_render = now;
+                    let t2 = Instant::now();
+                    render_bgr(&src, view, &mut out, out_w as usize, out_h as usize);
+                    if let Some(v) = &vcam {
+                        v.send(&out);
+                    }
+                    render_ewma = render_ewma * 0.9 + t2.elapsed().as_secs_f32() * 100.0;
+                    let mut s = shared.stats.lock().unwrap();
+                    s.width = src.w as u32;
+                    s.height = src.h as u32;
+                    s.render_ms = render_ewma;
+                });
+                match r {
+                    Ok(()) => {
+                        if got {
+                            decode_ewma = decode_ewma * 0.9 + t.elapsed().as_secs_f32() * 100.0;
+                            shared.stats.lock().unwrap().decode_ms = decode_ewma;
                         }
                     }
-                    Ok(None) => {}
                     Err(e) => {
                         let n = {
                             let mut st = shared.stats.lock().unwrap();
@@ -103,7 +111,9 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
                             tracing::warn!(n, key = pkt.keyframe, bytes = pkt.data.len(), "decode error: {e}");
                         }
                         synced = false;
-                        dec = Decoder::new().expect("openh264 decoder");
+                        if let Ok(d) = MfDecoder::new() {
+                            dec = d;
+                        }
                         shared.want_keyframe.store(true, Ordering::Relaxed);
                     }
                 }
