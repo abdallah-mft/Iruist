@@ -15,6 +15,8 @@ attachGestures(canvas, () => state, (vp) => send(vp));
 $('#recenter').append(icon('crosshair'), 'Recenter');
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
 $('#bubble').append(icon('bubble'), 'Bubble');
+$('#bye').append(icon('x'), 'Disconnect');
+$('#bye').onclick = () => conn.send({ t: 'bye' });
 $('#bubble').onclick = () => { try { window.ipc.postMessage('bubble'); } catch { open('/bubble', 'bubble', 'width=280,height=280'); } };
 
 function send(patch) {
@@ -48,6 +50,7 @@ function setPhone(on, link, name) {
   $('#connect').hidden = on;
   $('#panel').classList.toggle('off', !on);
   setStatus($('#phone'), on ? `${phone.name || 'Phone'} · ${phone.link || ''}` : 'No phone', on ? 'ok' : '');
+  $('#bye').hidden = !on;
   if (!on) video.clear();
 }
 

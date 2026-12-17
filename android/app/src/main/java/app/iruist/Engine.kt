@@ -96,7 +96,12 @@ object Engine {
 
     // ---------- connection ----------
 
+    /** Set when the user (or the PC) chose to disconnect: auto-connect stays off until the next manual connect. */
+    @Volatile var userStopped = false
+        private set
+
     fun connect(host: Host) = handler.post {
+        userStopped = false
         disconnectNow()
         _status.value = Status(Phase.Connecting, host)
         val name = URLEncoder.encode(Build.MODEL ?: "Android", "UTF-8")
@@ -114,7 +119,7 @@ object Engine {
         startService()
     }
 
-    fun disconnect() = handler.post { disconnectNow(); stopService() }
+    fun disconnect() = handler.post { userStopped = true; disconnectNow(); stopService() }
 
     private fun disconnectNow() {
         link?.close()
@@ -143,6 +148,8 @@ object Engine {
             // Keep sending frames: dropping them here breaks the reference chain and the
             // receiver would fail again and ask for another keyframe (a stutter loop).
             "kf" -> requestKeyframe()
+            // The PC pressed Disconnect.
+            "bye" -> disconnect()
             "stats" -> _stats.value = m.optJSONObject("v")
         }
     }

@@ -386,6 +386,11 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
             hub.request_keyframe();
             None
         }
+        // Desk "Disconnect": the phone stops and closes its link, which ends its session.
+        "bye" => {
+            hub.to_phone(Out::Text(r#"{"t":"bye"}"#.into()));
+            None
+        }
         _ => None,
     }
 }

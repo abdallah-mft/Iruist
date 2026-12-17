@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         // Auto-connect: USB launch from the PC, or the PC used last time.
         lifecycleScope.launch {
             discovery.hosts.collectLatest { hosts ->
-                if (!hasCamera.value) return@collectLatest
+                if (!hasCamera.value || Engine.userStopped) return@collectLatest
                 val usb = hosts.firstOrNull { it.usb }
                 val current = Engine.status.value
                 // USB beats Wi-Fi: lower latency, no dropouts. Switch as soon as the cable tunnel is up.

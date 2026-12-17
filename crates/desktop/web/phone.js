@@ -99,6 +99,11 @@ function onText(m) {
   switch (m.t) {
     case 'state': onState(m.v); break;
     case 'kf': needKf = true; break;
+    case 'bye':
+      // The PC pressed Disconnect.
+      conn.stop(); stopCamera(); stopAudio();
+      document.body.innerHTML = '<p style="font:16px system-ui;padding:24px">Disconnected by the PC. <a href="">Reconnect</a></p>';
+      break;
     case 'stats': serverStats = m.v; renderStats(); break;
   }
 }

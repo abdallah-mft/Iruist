@@ -20,20 +20,54 @@ enum UserEvent {
 }
 
 /// Where the bubble was and how big, kept between runs.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy)]
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
 struct BubbleSpot {
     open: bool,
     x: i32,
     y: i32,
     w: f64,
     h: f64,
+    #[serde(default)]
+    shape: String,
 }
 
 impl Default for BubbleSpot {
     fn default() -> Self {
-        Self { open: false, x: 80, y: 80, w: 260.0, h: 260.0 }
+        Self { open: false, x: 80, y: 80, w: 260.0, h: 260.0, shape: "circle".into() }
     }
 }
+
+/// Cut the bubble window to its shape so nothing shows around the video.
+#[cfg(windows)]
+fn clip_bubble(window: &tao::window::Window, shape: &str) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{CreateEllipticRgn, CreateRoundRectRgn, SetWindowRgn};
+    let sz = window.outer_size();
+    let (w, h) = (sz.width as i32, sz.height as i32);
+    if w < 2 || h < 2 {
+        return;
+    }
+    let hwnd = HWND(window.hwnd() as _);
+    unsafe {
+        let rgn = match shape {
+            "square" => {
+                let r = (w.min(h) as f32 * 0.36) as i32;
+                CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
+            }
+            "wide" => {
+                let r = (32.0 * window.scale_factor()) as i32;
+                CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r)
+            }
+            _ => CreateEllipticRgn(0, 0, w + 1, h + 1),
+        };
+        // The system owns the region after this call.
+        let _ = SetWindowRgn(hwnd, Some(rgn), true);
+    }
+}
+
+#[cfg(not(windows))]
+fn clip_bubble(_: &tao::window::Window, _: &str) {}
 
 fn spot_path() -> std::path::PathBuf {
     crate::data_dir().join("bubble.json")
@@ -63,17 +97,16 @@ fn open_bubble(
     let mut b = WindowBuilder::new()
         .with_title("Iruist camera bubble")
         .with_decorations(false)
-        .with_transparent(true)
         .with_always_on_top(true)
         .with_resizable(true)
-        .with_min_inner_size(LogicalSize::new(130.0, 90.0))
+        .with_min_inner_size(LogicalSize::new(120.0, 68.0))
         .with_inner_size(LogicalSize::new(spot.w, spot.h))
         .with_position(tao::dpi::PhysicalPosition::new(spot.x, spot.y))
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok());
     #[cfg(windows)]
     {
         use tao::platform::windows::WindowBuilderExtWindows;
-        b = b.with_skip_taskbar(true);
+        b = b.with_skip_taskbar(true).with_undecorated_shadow(false);
     }
     let window = b.build(target)?;
     // Keep it on screen if the monitor layout changed since last time.
@@ -87,10 +120,10 @@ fn open_bubble(
             window.set_outer_position(tao::dpi::PhysicalPosition::new(x, y));
         }
     }
+    clip_bubble(&window, &spot.shape);
     let webview = WebViewBuilder::new()
         .with_url(url)
-        .with_transparent(true)
-        .with_background_color((0, 0, 0, 0))
+        .with_background_color((0, 0, 0, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
@@ -248,6 +281,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                         let l = sz.to_logical::<f64>(b.window.scale_factor());
                         spot.w = l.width;
                         spot.h = l.height;
+                        clip_bubble(&b.window, &spot.shape);
                     }
                     _ => {}
                 }
@@ -269,13 +303,29 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                             let _ = b.window.drag_window();
                         }
                         Some("resize") => {
-                            let _ = b.window.drag_resize_window(tao::window::ResizeDirection::SouthEast);
+                            use tao::window::ResizeDirection as D;
+                            let d = match it.next() {
+                                Some("N") => D::North,
+                                Some("S") => D::South,
+                                Some("E") => D::East,
+                                Some("W") => D::West,
+                                Some("NE") => D::NorthEast,
+                                Some("NW") => D::NorthWest,
+                                Some("SW") => D::SouthWest,
+                                _ => D::SouthEast,
+                            };
+                            let _ = b.window.drag_resize_window(d);
+                        }
+                        Some("shape") => {
+                            spot.shape = it.next().unwrap_or("circle").to_string();
+                            clip_bubble(&b.window, &spot.shape);
+                            save_spot(&spot);
                         }
                         Some("size") => {
                             let w = it.next().and_then(|v| v.parse::<f64>().ok());
                             let h = it.next().and_then(|v| v.parse::<f64>().ok());
                             if let (Some(w), Some(h)) = (w, h) {
-                                b.window.set_inner_size(LogicalSize::new(w.clamp(130.0, 2400.0), h.clamp(90.0, 1600.0)));
+                                b.window.set_inner_size(LogicalSize::new(w.clamp(120.0, 2400.0), h.clamp(68.0, 1600.0)));
                             }
                         }
                         Some("close") => toggle_bubble = true,

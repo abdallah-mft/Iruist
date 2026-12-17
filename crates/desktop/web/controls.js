@@ -37,6 +37,7 @@ export function connect(role, { onText, onBin, onOpen, onClose, query = '' }) {
     ws.onclose = () => {
       clearInterval(pingTimer);
       onClose && onClose();
+      if (conn.stopped) return;
       setTimeout(open, backoff);
       backoff = Math.min(backoff * 2, 3000);
     };
@@ -55,6 +56,8 @@ export function connect(role, { onText, onBin, onOpen, onClose, query = '' }) {
     conn.rttMs = rtt / 1000;
   }
 
+  /** Close for good (no reconnect). */
+  conn.stop = () => { conn.stopped = true; if (conn.ws) conn.ws.close(); };
   conn.isOpen = () => conn.ws && conn.ws.readyState === 1;
   conn.send = (obj) => { if (conn.isOpen()) conn.ws.send(JSON.stringify(obj)); };
   conn.sendBin = (buf) => { if (conn.isOpen()) conn.ws.send(buf); };
