@@ -71,14 +71,23 @@ class MainActivity : ComponentActivity() {
 
         // Auto-connect: USB launch from the PC, or the PC used last time.
         lifecycleScope.launch {
-            discovery.hosts.collectLatest { hosts ->
-                if (!hasCamera.value || Engine.userStopped) return@collectLatest
+            // Re-run when the PC list changes AND when camera permission arrives (it can come
+            // after the PC was found, e.g. a one-time grant on launch).
+            kotlinx.coroutines.flow.combine(discovery.hosts, androidx.compose.runtime.snapshotFlow { hasCamera.value }) { h, cam -> h to cam }
+                .collectLatest { (hosts, cam) ->
+                if (!cam || Engine.userStopped) return@collectLatest
                 val usb = hosts.firstOrNull { it.usb }
                 val current = Engine.status.value
                 // USB beats Wi-Fi: lower latency, no dropouts. Switch as soon as the cable tunnel is up.
                 if (usb != null && current.host?.usb != true) {
                     connect(usb)
                     return@collectLatest
+                }
+                // Cable unplugged: the USB tunnel is gone, carry on over Wi-Fi.
+                if (current.phase == Phase.Reconnecting && current.host?.usb == true && usb == null) {
+                    val last = prefs.getString("last", null)
+                    (hosts.firstOrNull { !it.usb && it.address == last } ?: hosts.firstOrNull { !it.usb })
+                        ?.let { Engine.retarget(it); return@collectLatest }
                 }
                 // Same PC under a new address while the link is down: follow it.
                 if (current.phase == Phase.Reconnecting && current.host?.usb == false) {
