@@ -5,7 +5,7 @@ use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Icon as WindowIcon, WindowBuilder};
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use wry::WebViewBuilderExtWindows;
 use wry::WebViewBuilder;
@@ -18,6 +18,92 @@ enum UserEvent {
     Desk(String),
     /// Message from the camera bubble page.
     Bubble(String),
+    /// Global hotkey pressed (see `HOTKEYS`).
+    Hotkey(i32),
+}
+
+const HK_BUBBLE: i32 = 1;
+const HK_THROUGH: i32 = 2;
+
+/// Ctrl+Alt+B shows/hides the bubble, Ctrl+Alt+P makes it click-through (or not), from any app.
+#[cfg(windows)]
+fn spawn_hotkeys(proxy: tao::event_loop::EventLoopProxy<UserEvent>) {
+    std::thread::Builder::new()
+        .name("hotkeys".into())
+        .spawn(move || unsafe {
+            use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT};
+            use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+            let m = MOD_CONTROL | MOD_ALT | MOD_NOREPEAT;
+            if RegisterHotKey(None, HK_BUBBLE, m, 'B' as u32).is_err() {
+                tracing::warn!("Ctrl+Alt+B is taken by another app");
+            }
+            if RegisterHotKey(None, HK_THROUGH, m, 'P' as u32).is_err() {
+                tracing::warn!("Ctrl+Alt+P is taken by another app");
+            }
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.message == WM_HOTKEY && proxy.send_event(UserEvent::Hotkey(msg.wParam.0 as i32)).is_err() {
+                    return;
+                }
+            }
+        })
+        .ok();
+}
+
+#[cfg(not(windows))]
+fn spawn_hotkeys(_: tao::event_loop::EventLoopProxy<UserEvent>) {}
+
+/// After a move ends, pull the bubble to a screen edge or corner when it is close to one.
+#[cfg(windows)]
+fn snap_bubble(window: &tao::window::Window) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetWindowPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER};
+    let hwnd = HWND(window.hwnd() as _);
+    unsafe {
+        let mut r = RECT::default();
+        if GetWindowRect(hwnd, &mut r).is_err() {
+            return;
+        }
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() {
+            return;
+        }
+        let wa = mi.rcWork;
+        let sf = window.scale_factor();
+        let (margin, near) = ((16.0 * sf) as i32, (56.0 * sf) as i32);
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        let mut x = r.left.clamp(wa.left, (wa.right - w).max(wa.left));
+        let mut y = r.top.clamp(wa.top, (wa.bottom - h).max(wa.top));
+        if x - wa.left < near {
+            x = wa.left + margin;
+        } else if wa.right - (x + w) < near {
+            x = wa.right - w - margin;
+        }
+        if y - wa.top < near {
+            y = wa.top + margin;
+        } else if wa.bottom - (y + h) < near {
+            y = wa.bottom - h - margin;
+        }
+        if (x, y) != (r.left, r.top) {
+            let _ = SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn snap_bubble(_: &tao::window::Window) {}
+
+/// Left mouse button still held (a drag in progress)?
+fn mouse_down() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+        return GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0;
+    }
+    #[allow(unreachable_code)]
+    false
 }
 
 /// Where the bubble was and how big, kept between runs.
@@ -30,11 +116,14 @@ struct BubbleSpot {
     h: f64,
     #[serde(default)]
     shape: String,
+    /// Clicks pass through the bubble to the window underneath.
+    #[serde(default)]
+    through: bool,
 }
 
 impl Default for BubbleSpot {
     fn default() -> Self {
-        Self { open: false, x: 80, y: 80, w: 260.0, h: 260.0, shape: "circle".into() }
+        Self { open: false, x: 80, y: 80, w: 260.0, h: 260.0, shape: "circle".into(), through: false }
     }
 }
 
@@ -158,6 +247,7 @@ fn open_bubble(
         }
     }
     clip_bubble(&window, &spot.shape);
+    let _ = window.set_ignore_cursor_events(spot.through);
     let webview = WebViewBuilder::new()
         .with_additional_browser_args(BROWSER_ARGS)
         .with_url(url)
@@ -278,15 +368,19 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
 
     let menu = Menu::new();
     let show = MenuItem::new("Open Iruist", true, None);
-    let bub = MenuItem::new("Camera bubble", true, None);
+    let bub = MenuItem::new("Camera bubble\tCtrl+Alt+B", true, None);
+    let through = CheckMenuItem::new("Bubble click-through\tCtrl+Alt+P", true, spot.through, None);
     let quit = MenuItem::new("Quit", true, None);
-    menu.append_items(&[&show, &bub, &PredefinedMenuItem::separator(), &quit])?;
-    let (show_id, bub_id, quit_id) = (show.id().clone(), bub.id().clone(), quit.id().clone());
+    menu.append_items(&[&show, &bub, &through, &PredefinedMenuItem::separator(), &quit])?;
+    let (show_id, bub_id, through_id, quit_id) = (show.id().clone(), bub.id().clone(), through.id().clone(), quit.id().clone());
+    spawn_hotkeys(event_loop.create_proxy());
+    let mut snap_at: Option<std::time::Instant> = None;
     let mut tray: Option<TrayIcon> = None;
 
     event_loop.run(move |event, target, flow| {
         *flow = ControlFlow::Wait;
         let mut toggle_bubble = false;
+        let mut toggle_through = false;
         match event {
             Event::NewEvents(StartCause::Init) => {
                 if spot.open {
@@ -325,6 +419,7 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                     WindowEvent::Moved(p) if p.x > -30000 && p.y > -30000 && !b.window.is_minimized() => {
                         spot.x = p.x;
                         spot.y = p.y;
+                        snap_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(250));
                     }
                     WindowEvent::Resized(sz) => {
                         let hidden = sz.width == 0 || sz.height == 0 || b.window.is_minimized();
@@ -347,6 +442,9 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                 *flow = ControlFlow::Exit;
             }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == bub_id => toggle_bubble = true,
+            Event::UserEvent(UserEvent::Menu(e)) if e.id == through_id => toggle_through = true,
+            Event::UserEvent(UserEvent::Hotkey(HK_BUBBLE)) => toggle_bubble = true,
+            Event::UserEvent(UserEvent::Hotkey(HK_THROUGH)) => toggle_through = true,
             Event::UserEvent(UserEvent::Desk(m)) if m == "bubble" => toggle_bubble = true,
             Event::UserEvent(UserEvent::Bubble(m)) => {
                 if let Some(b) = &bubble {
@@ -390,6 +488,31 @@ pub fn run(base: String, instance: std::net::TcpListener) -> anyhow::Result<()> 
                 window.set_focus();
             }
             _ => {}
+        }
+        // Snap once the drag is over (button released and the bubble still for a moment).
+        if let Some(t) = snap_at {
+            if std::time::Instant::now() >= t {
+                if mouse_down() {
+                    snap_at = Some(std::time::Instant::now() + std::time::Duration::from_millis(150));
+                } else {
+                    snap_at = None;
+                    if let Some(b) = &bubble {
+                        snap_bubble(&b.window);
+                    }
+                    save_spot(&spot);
+                }
+            }
+            if let Some(t) = snap_at {
+                *flow = ControlFlow::WaitUntil(t);
+            }
+        }
+        if toggle_through {
+            spot.through = !spot.through;
+            through.set_checked(spot.through);
+            if let Some(b) = &bubble {
+                let _ = b.window.set_ignore_cursor_events(spot.through);
+            }
+            save_spot(&spot);
         }
         // A minimized bubble has no taskbar button: "toggle" brings it back instead of closing it.
         if toggle_bubble && bubble.as_ref().is_some_and(|b| b.window.is_minimized()) {

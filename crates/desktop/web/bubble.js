@@ -9,6 +9,9 @@ const ipc = (m) => { try { window.ipc.postMessage(m); } catch {} };
 
 let shape = localStorage.bubbleShape === 'square' ? 'square' : 'circle';
 let mirror = localStorage.bubbleMirror === '1';
+const RINGS = ['', '#FFFFFF', '#CFCAFF', '#FAE3AE', '#9CC7A4', '#0B0F1D'];
+let ring = RINGS.includes(localStorage.bubbleRing) ? localStorage.bubbleRing : '';
+let lz = 1; // bubble-only zoom (mouse wheel), on top of the camera framing
 let state = { ez: 1, cx: 0.5, cy: 0.5 };
 let shown = { ez: 1, cx: 0.5, cy: 0.5 };
 let dirty = true; // something to draw: new frame, view change, resize
@@ -74,6 +77,21 @@ addEventListener('keydown', (e) => {
 });
 
 $('#close').onclick = () => ipc('close');
+$('#ring').onclick = () => { ring = RINGS[(RINGS.indexOf(ring) + 1) % RINGS.length]; localStorage.bubbleRing = ring; dirty = true; kick(); };
+
+// Wheel zooms the bubble view only; double-click resets it.
+let tipTimer = 0;
+function tip(text) {
+  const t = $('#tip'); t.textContent = text; t.hidden = false;
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => { t.hidden = true; }, 900);
+}
+addEventListener('wheel', (e) => {
+  e.preventDefault();
+  lz = Math.min(4, Math.max(1, lz * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+  if (lz < 1.02) lz = 1;
+  tip(`${lz.toFixed(1)}x`); dirty = true; kick();
+}, { passive: false });
+bub.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) { lz = 1; tip('1.0x'); dirty = true; kick(); } });
 $('#mirror').onclick = () => { mirror = !mirror; localStorage.bubbleMirror = mirror ? '1' : '0'; dirty = true; kick(); };
 $('#shape').onclick = () => {
   shape = shape === 'circle' ? 'square' : 'circle';
@@ -105,8 +123,18 @@ function draw(now) {
   if (shape === 'square') ctx.roundRect(pad, pad, W - 2 * pad, H - 2 * pad, (Math.min(W, H) - 2 * pad) * 0.22);
   else ctx.ellipse(W / 2, H / 2, W / 2 - pad, H / 2 - pad, 0, 0, Math.PI * 2);
   ctx.clip();
-  drawView(ctx, fresh ? f : null, f && f.displayWidth, f && f.displayHeight, shown, { ...o, mirror: o.mirror !== mirror }, W, H, false);
+  const vp = lz > 1 ? clampVp({ ez: shown.ez * lz, cx: shown.cx, cy: shown.cy }) : shown;
+  drawView(ctx, fresh ? f : null, f && f.displayWidth, f && f.displayHeight, vp, { ...o, mirror: o.mirror !== mirror }, W, H, false);
   ctx.restore();
+  if (ring) {
+    const lw = Math.max(2, Math.min(W, H) * 0.018);
+    ctx.lineWidth = lw; ctx.strokeStyle = ring;
+    ctx.beginPath();
+    const p2 = pad + lw / 2;
+    if (shape === 'square') ctx.roundRect(p2, p2, W - 2 * p2, H - 2 * p2, (Math.min(W, H) - 2 * p2) * 0.22);
+    else ctx.ellipse(W / 2, H / 2, W / 2 - p2, H / 2 - p2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   $('#idle').hidden = fresh;
   return moving;
 }
