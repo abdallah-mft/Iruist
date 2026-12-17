@@ -93,6 +93,7 @@ private:
 
     CCritSec m_critsec;
     CRefTime m_sample_time;
+    REFERENCE_TIME m_last_end = 0;
     long m_interval_time_msec = 10;
 
     Softcam*        getParent();

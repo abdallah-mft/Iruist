@@ -13,3 +13,4 @@ build/
 /third_party/softcam/**/*.user
 /tools/
 /target-dev/
+/third_party/softcam/**/dist/

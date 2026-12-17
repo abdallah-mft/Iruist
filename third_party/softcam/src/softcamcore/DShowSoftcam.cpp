@@ -450,10 +450,29 @@ HRESULT SoftcamStream::FillBuffer(IMediaSample *pms)
             std::memcpy(pData, m_screenshot.get(), size);
         }
 
+        // Iruist: stamp samples with the graph's real stream time instead of a
+        // fixed counter. Frames arrive at the phone's rate (often 30 fps), while
+        // the counter advanced by the advertised 60 fps interval, so timestamps
+        // drifted from the clock and renderers dropped frames to catch up.
         CAutoLock lock(&m_critsec);
-        CRefTime start = m_sample_time;
-        m_sample_time += (LONG)m_interval_time_msec;
-        pms->SetTime((REFERENCE_TIME*)&start,(REFERENCE_TIME*)&m_sample_time);
+        REFERENCE_TIME start = 0;
+        CRefTime now;
+        if (SUCCEEDED(getParent()->StreamTime(now)) && now.GetUnits() > 0)
+        {
+            start = now.GetUnits();
+        }
+        else
+        {
+            start = m_sample_time.GetUnits();
+        }
+        if (start < m_last_end)
+        {
+            start = m_last_end;
+        }
+        REFERENCE_TIME end = start + (REFERENCE_TIME)m_interval_time_msec * 10000;
+        m_last_end = end;
+        m_sample_time = CRefTime(end);
+        pms->SetTime(&start, &end);
     }
     pms->SetSyncPoint(TRUE);
     //LOG("-> NOERROR\n");
@@ -463,12 +482,8 @@ HRESULT SoftcamStream::FillBuffer(IMediaSample *pms)
 
 STDMETHODIMP SoftcamStream::Notify(IBaseFilter * pSender, Quality q)
 {
-    CAutoLock lock(&m_critsec);
-    m_interval_time_msec = m_interval_time_msec * 1000 / (std::max)(q.Proportion, 1L);
-    m_interval_time_msec = (std::min)((std::max)(m_interval_time_msec, 1L), 1000L);
-    if (q.Late > 0) {
-        m_sample_time += q.Late;
-    }
+    // Iruist: frame pacing follows the sender, so quality messages must not
+    // stretch the sample interval (that caused periodic stalls).
     //LOG("-> NOERROR\n");
     return NOERROR;
 }
@@ -530,6 +545,7 @@ HRESULT SoftcamStream::OnThreadCreate()
 {
     CAutoLock lock(&m_critsec);
     m_sample_time = 0;
+    m_last_end = 0;
     float framerate = getParent()->framerate();
     if (framerate <= 0.0f)
     {
