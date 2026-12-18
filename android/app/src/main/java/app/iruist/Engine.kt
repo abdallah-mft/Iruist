@@ -165,9 +165,11 @@ object Engine {
                     )
                 }
             }
-            override fun onOpen() { handler.post { lostAt = 0; onLinkOpen() } }
+            override fun onOpen() { handler.post { if (link != null && _status.value.phase != Phase.Pairing) { lostAt = 0; onLinkOpen() } } }
             override fun onClosed() {
                 handler.post {
+                    // The PC closes the socket right after need_code: keep the code dialog up.
+                    if (link == null || _status.value.phase == Phase.Pairing) return@post
                     if (lostAt == 0L) lostAt = android.os.SystemClock.elapsedRealtime()
                     _status.value = _status.value.copy(phase = Phase.Reconnecting)
                     needKey = true

@@ -38,6 +38,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -162,27 +164,50 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
 @Composable
 fun PairDialog(pc: String, message: String?) {
     var code by remember { mutableStateOf("") }
-    val go = { if (code.length == 6) Engine.pair(code) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val go = { if (code.length == 6) { keyboard?.hide(); Engine.pair(code) } }
+    // Open the keyboard straight away, and again after a wrong code.
+    androidx.compose.runtime.LaunchedEffect(message) {
+        code = if (message == null) code else ""
+        kotlinx.coroutines.delay(150)
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    // Swallow touches so nothing behind the dialog reacts; sit above the keyboard.
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
+            .pointerInput(Unit) { detectTapGestures { runCatching { focus.requestFocus() }; keyboard?.show() } }
+            .imePadding(),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
-            Modifier.width(420.dp).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 41).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.width(420.dp).verticalScroll(rememberScrollState()).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 41).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Pair with $pc", style = T.heading)
             Text(message ?: "Enter the code shown in Iruist on the PC, under This PC. You only do this once.", style = T.body2.copy(color = if (message != null) C.accent else C.muted))
-            Box(Modifier.fillMaxWidth().height(56.dp).sketch(fill = C.surface, seed = 43).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                if (code.isEmpty()) Text("000 000", style = T.title.copy(fontFamily = Mono, color = C.faint))
-                BasicTextField(
-                    value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, singleLine = true,
-                    textStyle = T.title.copy(fontFamily = Mono, letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp)),
-                    cursorBrush = SolidColor(C.accent),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { go() }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            BasicTextField(
+                value = code,
+                onValueChange = {
+                    code = it.filter(Char::isDigit).take(6)
+                    if (code.length == 6) go()
+                },
+                singleLine = true,
+                textStyle = T.title.copy(fontFamily = Mono, color = C.ink, letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                cursorBrush = SolidColor(C.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { go() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                decorationBox = { field ->
+                    Box(Modifier.fillMaxWidth().height(56.dp).sketch(fill = C.surface, seed = 43).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        if (code.isEmpty()) Text("000 000", style = T.title.copy(fontFamily = Mono, color = C.faint))
+                        field()
+                    }
+                },
+            )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                Button("Cancel") { Engine.disconnect() }
+                Button("Cancel") { keyboard?.hide(); Engine.disconnect() }
                 Button("Pair", primary = true) { go() }
             }
         }
