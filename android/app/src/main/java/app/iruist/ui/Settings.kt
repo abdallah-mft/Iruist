@@ -1,5 +1,6 @@
 package app.iruist.ui
 
+import app.iruist.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,9 +61,9 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
     val track = caps?.optJSONObject("track") ?: JSONObject()
     Column(Modifier.fillMaxHeight().fillMaxWidth().background(C.bg0)) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Settings", style = T.title.copy(fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp)), modifier = Modifier.weight(1f))
+            Text(tr("Settings"), style = T.title.copy(fontSize = androidx.compose.ui.unit.TextUnit(26f, androidx.compose.ui.unit.TextUnitType.Sp)), modifier = Modifier.weight(1f))
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
-                Icon(Ic.close, "Close settings", tint = C.ink, modifier = Modifier.size(22.dp))
+                Icon(Ic.close, tr("Close settings"), tint = C.ink, modifier = Modifier.size(22.dp))
             }
         }
         val line = C.line
@@ -121,7 +122,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.weight(1f).height(44.dp).sketch(fill = C.surface, seed = 52).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        if (name.isEmpty()) Text("Preset name", style = T.body2.copy(color = C.text3))
+                        if (name.isEmpty()) Text(tr("Preset name"), style = T.body2.copy(color = C.text3))
                         BasicTextField(
                             value = name, onValueChange = { name = it.take(24) }, singleLine = true, textStyle = T.body,
                             cursorBrush = SolidColor(C.accent),
@@ -162,7 +163,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                     val manual = state.optString("focus") == "manual"
                     SwitchRow("Autofocus", !manual) { auto -> Engine.set(mapOf("focus" to if (auto) "auto" else "manual", "focusDistance" to state.optDouble("focusDistance", mn.toDouble()))) }
                     SliderRow("Distance", state.optDouble("focusDistance", mn.toDouble()).toFloat(), mn, mx,
-                        { if (it < 0.05f) "Far" else "%.1f m".format(1f / it) }, enabled = manual) { set("focusDistance", it.toDouble()) }
+                        { if (it < 0.05f) tr("Far") else "%.1f m".format(1f / it) }, enabled = manual) { set("focusDistance", it.toDouble()) }
                 }
             }
 
@@ -181,7 +182,7 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
             }
 
             // Image
-            val names = mapOf("auto" to "Auto", "50" to "50 Hz", "60" to "60 Hz", "off" to "Off", "fast" to "Fast", "hq" to "High quality")
+            val names = mapOf("auto" to "Auto", "50" to "50 Hz (Europe, Africa, Asia)", "60" to "60 Hz (Americas)", "off" to "Off", "fast" to "Fast", "hq" to "High quality")
             fun opts(key: String) = track.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getString(it) }.map { it to (names[it] ?: it) } }
             val flicker = opts("antibanding"); val nr = opts("noiseReduction"); val edge = opts("edge")
             if (flicker != null || nr != null || edge != null || track.optBoolean("ois") || track.optBoolean("eis")) Group("Image") {
@@ -240,7 +241,7 @@ private fun PresetChip(name: String, onGo: () -> Unit, onDelete: () -> Unit) {
             Text(name, style = T.button.copy(fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)))
         }
         Box(Modifier.fillMaxHeight().clickable(onClick = onDelete).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Icon(Ic.close, "Delete $name", tint = C.ink, modifier = Modifier.size(16.dp))
+            Icon(Ic.close, tr("Delete {0}", name), tint = C.ink, modifier = Modifier.size(16.dp))
         }
     }
 }

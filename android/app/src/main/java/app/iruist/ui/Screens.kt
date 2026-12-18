@@ -1,5 +1,6 @@
 package app.iruist.ui
 
+import app.iruist.tr
 import android.graphics.Matrix
 import android.graphics.RectF
 import android.graphics.SurfaceTexture
@@ -99,12 +100,12 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             }
             Spacer(Modifier.height(8.dp))
             val mark = C.goldFill
-            Text("Use this phone as", style = T.title)
-            Text("your PC's camera", style = T.title, modifier = Modifier.drawBehind {
+            Text(tr("Use this phone as"), style = T.title)
+            Text(tr("your PC's camera"), style = T.title, modifier = Modifier.drawBehind {
                 drawRect(mark, topLeft = Offset(0f, size.height * 0.55f), size = Size(size.width, size.height * 0.33f))
             })
             Spacer(Modifier.height(14.dp))
-            Text("Start Iruist on the PC, then pick it here. Same Wi-Fi, or plugged in with USB debugging on.", style = T.body.copy(color = C.muted))
+            Text(tr("Start Iruist on the PC, then pick it here. Same Wi-Fi, or plugged in with USB debugging on."), style = T.body.copy(color = C.muted))
             val update by app.iruist.Updates.latest.collectAsState()
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val openSite = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.iruist.Updates.SITE))) } }
@@ -115,9 +116,9 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 val pct = progress?.toIntOrNull()
                 Button(
                     when {
-                        pct != null -> "Downloading $pct%"
-                        progress == "install" -> "Installing..."
-                        else -> "Update app to $v"
+                        pct != null -> tr("Downloading {0}%", pct)
+                        progress == "install" -> tr("Installing...")
+                        else -> tr("Update app to {0}", v)
                     },
                     primary = true,
                     onClick = { scope.launch { app.iruist.Updates.install(ctx.applicationContext) } },
@@ -129,24 +130,24 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             }
             Spacer(Modifier.height(12.dp))
             Spacer(Modifier.height(16.dp))
-            Button("Scan the PC's QR code", onClick = { app.iruist.PairLink.scan(ctx) {} })
+            Button(tr("Scan the PC's QR code"), onClick = { app.iruist.PairLink.scan(ctx) {} })
             Spacer(Modifier.height(8.dp))
             Text(
-                "PC app and updates: iruist.w-meftah.workers.dev",
+                tr("PC app and updates: {0}", "iruist.w-meftah.workers.dev"),
                 style = T.body2.copy(color = C.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
                 modifier = Modifier.clickable { openSite() }.padding(vertical = 6.dp),
             )
             if (!hasCamera) {
                 Spacer(Modifier.height(24.dp))
-                Button("Allow camera and microphone", primary = true, onClick = onGrant)
+                Button(tr("Allow camera and microphone"), primary = true, onClick = onGrant)
             }
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
-            Text(if (hosts.isEmpty()) "Looking for PCs" else "PCs running Iruist", style = T.heading)
+            Text(tr(if (hosts.isEmpty()) "Looking for PCs" else "PCs running Iruist"), style = T.heading)
             Spacer(Modifier.height(10.dp))
             Column(Modifier.fillMaxWidth().sketch(fill = C.surface, shadow = C.accentFill, corner = 16.dp, seed = 21).padding(6.dp)) {
                 if (hosts.isEmpty()) {
-                    Text("Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.", style = T.body2, modifier = Modifier.padding(12.dp))
+                    Text(tr("Nothing found yet. Check that Iruist is running and allowed through Windows Firewall."), style = T.body2, modifier = Modifier.padding(12.dp))
                 }
                 val line = C.line
                 hosts.forEachIndexed { i, h ->
@@ -157,10 +158,10 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(h.name, style = T.button)
-                            Text(if (h.usb) "USB cable" else "${h.address} · Wi-Fi", style = T.value.copy(color = C.muted))
+                            Text(if (h.usb) tr(h.name) else h.name, style = T.button)
+                            Text(if (h.usb) tr("USB cable") else "${h.address} · Wi-Fi", style = T.value.copy(color = C.muted))
                         }
-                        Text("Connect", style = T.button.copy(color = if (hasCamera) C.accent else C.faint))
+                        Text(tr("Connect"), style = T.button.copy(color = if (hasCamera) C.accent else C.faint))
                     }
                 }
             }
@@ -169,7 +170,7 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             val go = { ip.trim().takeIf { it.isNotEmpty() }?.let { onConnect(Host(it, it, 47824, usb = false)) } }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).height(44.dp).sketch(fill = C.surface, seed = 33).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                    if (ip.isEmpty()) Text("PC address, like 192.168.1.20", style = T.body2.copy(color = C.faint))
+                    if (ip.isEmpty()) Text(tr("PC address, like {0}", "192.168.1.20"), style = T.body2.copy(color = C.faint))
                     BasicTextField(
                         value = ip, onValueChange = { ip = it.take(64) }, singleLine = true, textStyle = T.body.copy(fontFamily = Mono),
                         cursorBrush = SolidColor(C.accent),
@@ -178,7 +179,7 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Button("Connect") { go() }
+                Button(tr("Connect")) { go() }
             }
         }
     }
@@ -211,8 +212,8 @@ fun PairDialog(pc: String, message: String?) {
             Modifier.width(420.dp).verticalScroll(rememberScrollState()).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 41).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Pair with $pc", style = T.heading)
-            Text(message ?: "Enter the code shown in Iruist on the PC, under This PC. You only do this once.", style = T.body2.copy(color = if (message != null) C.accent else C.muted))
+            Text(tr("Pair with {0}", pc), style = T.heading)
+            Text(message ?: tr("Enter the code shown in Iruist on the PC, under This PC. You only do this once."), style = T.body2.copy(color = if (message != null) C.accent else C.muted))
             BasicTextField(
                 value = code,
                 onValueChange = {
@@ -234,10 +235,10 @@ fun PairDialog(pc: String, message: String?) {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                Button("Scan QR code") { keyboard?.hide(); app.iruist.PairLink.scan(ctx) {} }
+                Button(tr("Scan QR code")) { keyboard?.hide(); app.iruist.PairLink.scan(ctx) {} }
                 Spacer(Modifier.weight(1f))
-                Button("Cancel") { keyboard?.hide(); Engine.disconnect() }
-                Button("Pair", primary = true) { go() }
+                Button(tr("Cancel")) { keyboard?.hide(); Engine.disconnect() }
+                Button(tr("Pair"), primary = true) { go() }
             }
         }
     }
@@ -255,7 +256,7 @@ fun OfferDialog(o: app.iruist.PairLink.Offer, onPair: (Host, String) -> Unit) {
         scope.launch {
             val host = app.iruist.PairLink.resolve(o)
             busy = false
-            if (host == null) error = "Could not reach ${o.name}. Is the phone on the same Wi-Fi as the PC?"
+            if (host == null) error = tr("Could not reach {0}. Is the phone on the same Wi-Fi as the PC?", o.name)
             else { app.iruist.PairLink.dismiss(); onPair(host, o.code) }
         }
     }
@@ -268,14 +269,14 @@ fun OfferDialog(o: app.iruist.PairLink.Offer, onPair: (Host, String) -> Unit) {
             Modifier.width(440.dp).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 47).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Pair with ${o.name}?", style = T.heading)
+            Text(tr("Pair with {0}?", o.name), style = T.heading)
             Text(
-                error ?: if (busy) "Connecting..." else "This phone's camera will stream to the PC called ${o.name}. Continue only if you scanned the code on your own PC.",
+                error ?: if (busy) tr("Connecting...") else tr("This phone's camera will stream to the PC called {0}. Continue only if you scanned the code on your own PC.", o.name),
                 style = T.body2.copy(color = if (error != null) C.red else C.muted),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-                Button("Cancel") { app.iruist.PairLink.dismiss() }
-                if (!busy) Button(if (error != null) "Try again" else "Pair", primary = true) { go() }
+                Button(tr("Cancel")) { app.iruist.PairLink.dismiss() }
+                if (!busy) Button(tr(if (error != null) "Try again" else "Pair"), primary = true) { go() }
             }
         }
     }
@@ -286,7 +287,7 @@ fun OfferDialog(o: app.iruist.PairLink.Offer, onPair: (Host, String) -> Unit) {
 fun ThemeToggle(modifier: Modifier = Modifier) {
     val dark = Theme.palette.dark
     Box(modifier) {
-        RoundButton(if (dark) Ic.sun else Ic.moon, if (dark) "Light theme" else "Dark theme") { Theme.set(if (dark) "light" else "dark") }
+        RoundButton(if (dark) Ic.sun else Ic.moon, tr(if (dark) "Light theme" else "Dark theme")) { Theme.set(if (dark) "light" else "dark") }
     }
 }
 
@@ -338,9 +339,9 @@ fun CameraScreen() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val (dot, text) = when (status.phase) {
-                    Phase.Live -> C.ok to "${status.host?.name ?: "PC"} · ${if (status.host?.usb == true) "USB" else "Wi-Fi"}"
-                    Phase.Reconnecting -> C.accent to "Reconnecting"
-                    else -> C.accent to "Connecting"
+                    Phase.Live -> C.ok to "${status.host?.let { if (it.usb) tr(it.name) else it.name } ?: "PC"} · ${if (status.host?.usb == true) "USB" else "Wi-Fi"}"
+                    Phase.Reconnecting -> C.accent to tr("Reconnecting")
+                    else -> C.accent to tr("Connecting")
                 }
                 Dot(dot, outline = Color.White)
                 Spacer(Modifier.width(8.dp))
@@ -361,7 +362,7 @@ fun CameraScreen() {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val devices = caps?.optJSONArray("devices")
-                RoundButton(Ic.lens, "Switch lens") {
+                RoundButton(Ic.lens, tr("Switch lens")) {
                     if (devices != null && devices.length() > 1) {
                         val ids = (0 until devices.length()).map { devices.getJSONObject(it).optString("id") }
                         val i = ids.indexOf(state.optString("deviceId"))
@@ -369,11 +370,11 @@ fun CameraScreen() {
                     }
                 }
                 if (caps?.optJSONObject("track")?.optBoolean("torch") == true) {
-                    RoundButton(Ic.torch, "Flashlight", on = state.optBoolean("torch")) { Engine.set(mapOf("torch" to !state.optBoolean("torch"))) }
+                    RoundButton(Ic.torch, tr("Flashlight"), on = state.optBoolean("torch")) { Engine.set(mapOf("torch" to !state.optBoolean("torch"))) }
                 }
-                RoundButton(Ic.recenter, "Recenter") { Engine.set(mapOf("ez" to 1.0, "cx" to 0.5, "cy" to 0.5)) }
-                RoundButton(Ic.moon, "Black screen") { Engine.set(mapOf("stealth" to true)) }
-                RoundButton(Ic.sliders, "Settings", on = settings) { settings = !settings }
+                RoundButton(Ic.recenter, tr("Recenter")) { Engine.set(mapOf("ez" to 1.0, "cx" to 0.5, "cy" to 0.5)) }
+                RoundButton(Ic.moon, tr("Black screen")) { Engine.set(mapOf("stealth" to true)) }
+                RoundButton(Ic.sliders, tr("Settings"), on = settings) { settings = !settings }
             }
 
             AnimatedVisibility(
@@ -393,7 +394,7 @@ fun CameraScreen() {
                 },
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                Text("Streaming · double-tap to wake", style = T.label.copy(color = Color(0xFF262626)), modifier = Modifier.padding(32.dp))
+                Text(tr("Streaming · double-tap to wake"), style = T.label.copy(color = Color(0xFF262626)), modifier = Modifier.padding(32.dp))
             }
         }
     }

@@ -107,7 +107,7 @@ object Updates {
                 val want = get(sumsUrl).inputStream.bufferedReader().use { it.readText() }.lines()
                     .map { it.trim().split(Regex("\\s+")) }
                     .firstOrNull { it.size >= 2 && it[1].removePrefix("*") == "Iruist.apk" }?.get(0)?.lowercase()
-                    ?: error("The release has no checksum for the app")
+                    ?: error(tr("The release has no checksum for the app"))
                 val file = File(ctx.cacheDir, "update.apk")
                 val c = get(apkUrl, 30_000)
                 val total = c.contentLengthLong
@@ -127,11 +127,11 @@ object Updates {
                     }
                 }
                 val got = md.digest().joinToString("") { "%02x".format(it) }
-                if (got != want) { file.delete(); error("The download is damaged. Try again") }
+                if (got != want) { file.delete(); error(tr("The download is damaged. Try again")) }
                 file
             }
         }
-        result.onFailure { _progress.value = it.message ?: "Download failed"; return }
+        result.onFailure { _progress.value = it.message ?: tr("Download failed"); return }
         val file = result.getOrThrow()
         _progress.value = "install"
         withContext(Dispatchers.IO) {
@@ -146,7 +146,7 @@ object Updates {
                     val pi = PendingIntent.getBroadcast(ctx, 0, Intent(ctx, InstallResult::class.java).setPackage(ctx.packageName), flags)
                     s.commit(pi.intentSender)
                 }
-            }.onFailure { _progress.value = it.message ?: "Could not start the installer" }
+            }.onFailure { _progress.value = it.message ?: tr("Could not start the installer") }
         }
     }
 
@@ -162,7 +162,7 @@ object Updates {
                     @Suppress("DEPRECATION")
                     val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                     confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { ctx.startActivity(confirm) }.onFailure { finished("Could not open the installer") }
+                    runCatching { ctx.startActivity(confirm) }.onFailure { finished(tr("Could not open the installer")) }
                 }
                 PackageInstaller.STATUS_SUCCESS -> finished(null)
                 PackageInstaller.STATUS_FAILURE_ABORTED -> finished(null) // the user said no

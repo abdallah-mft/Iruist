@@ -1,4 +1,7 @@
 import { viewToFrame, drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo, lookFilter } from '/controls.js';
+import { initLang, t } from '/i18n.js';
+
+await initLang();
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
@@ -41,16 +44,16 @@ attachGestures(canvas, () => state, (vp) => send(vp));
     }, 300);
   });
 }
-$('#recenter').append(icon('crosshair'), 'Recenter');
+$('#recenter').append(icon('crosshair'), t('Recenter'));
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
-$('#bubble').append(icon('pip'), 'Bubble');
-$('#camsetup').append(icon('lens'), 'Set up camera');
+$('#bubble').append(icon('pip'), t('Bubble'));
+$('#camsetup').append(icon('lens'), t('Set up camera'));
 $('#camsetup').onclick = () => {
   try { window.ipc.postMessage('camsetup'); } catch {}
   // The admin prompt runs outside the page: look again a few times.
   for (const t of [4000, 10000, 20000]) setTimeout(() => fetch('/info').then((r) => r.json()).then((v) => ($('#camsetup').hidden = v.camReady !== false)).catch(() => {}), t);
 };
-$('#bye').append(icon('x'), 'Disconnect');
+$('#bye').append(icon('x'), t('Disconnect'));
 $('#bye').onclick = () => conn.send({ t: 'bye' });
 $('#bubble').onclick = () => { try { window.ipc.postMessage('bubble'); } catch { open('/bubble', 'bubble', 'width=280,height=280'); } };
 
@@ -89,17 +92,17 @@ function setUpdate(u) {
   const b = $('#upd');
   b.hidden = !u;
   if (!u) return;
-  const label = {
-    available: u.portable ? `Get ${u.version}` : `Update to ${u.version}`,
+  const label = t({
+    available: u.portable ? 'Get {0}' : 'Update to {0}',
     downloading: 'Downloading update',
     installing: 'Installing update',
     failed: 'Retry update',
-  }[u.state] || `Update to ${u.version}`;
+  }[u.state] || 'Update to {0}', u.version);
   b.replaceChildren(icon('download'), label);
   b.disabled = u.state === 'downloading' || u.state === 'installing';
   b.title = u.state === 'failed' ? u.error
-    : u.portable ? 'Opens the download page for the new version'
-    : `Iruist ${u.version} is out. Downloads it, checks it and installs it (one admin prompt). Iruist restarts by itself`;
+    : u.portable ? t('Opens the download page for the new version')
+    : t('Iruist {0} is out. Downloads it, checks it and installs it (one admin prompt). Iruist restarts by itself', u.version);
   b.onclick = () => conn.send({ t: 'update' });
 }
 
@@ -113,7 +116,7 @@ function setPhone(on, link, name) {
   kick();
   $('#connect').hidden = on;
   $('#panel').classList.toggle('off', !on);
-  setStatus($('#phone'), on ? `${phone.name || 'Phone'} · ${phone.link || ''}` : 'No phone', on ? 'ok' : '');
+  setStatus($('#phone'), on ? `${phone.name || t('Phone')} · ${phone.link || ''}` : t('No phone'), on ? 'ok' : '');
   $('#bye').hidden = !on;
   if (!on) video.clear();
 }
@@ -157,21 +160,21 @@ function renderStats(s) {
   const ps = s.phone_stats || {};
   put('#r-batt', s.connected && ps.battery != null ? `${ps.battery}%${ps.charging ? ' +' : ''}` : '—');
   // Live only when an app shows our camera AND the phone is sending video.
-  const t = $('#tally');
+  const tally = $('#tally');
   const live = !!s.vcam_in_use && !!s.streaming;
-  t.classList.toggle('live', live);
-  t.classList.toggle('waiting', !!s.vcam_in_use && !s.streaming);
-  t.querySelector('.txt').textContent = !s.vcam ? 'Camera not installed' : live ? 'Live' : s.vcam_in_use ? 'App waiting for phone' : 'Camera idle';
-  t.title = s.vcam_in_use ? 'An app (Zoom, OBS, CameraThing...) has the Iruist camera open' : 'No app is using the Iruist camera';
+  tally.classList.toggle('live', live);
+  tally.classList.toggle('waiting', !!s.vcam_in_use && !s.streaming);
+  tally.querySelector('.txt').textContent = t(!s.vcam ? 'Camera not installed' : live ? 'Live' : s.vcam_in_use ? 'App waiting for phone' : 'Camera idle');
+  tally.title = t(s.vcam_in_use ? 'An app (Zoom, OBS, CameraThing...) has the Iruist camera open' : 'No app is using the Iruist camera');
   // Phone heat: Android thermal status 3+ (severe) means it lowers quality to cool down.
   const hot = s.connected && (ps.thermal | 0) >= 3;
   $('#heat').hidden = !hot;
   if (hot) {
-    setStatus($('#heat'), (ps.thermal | 0) >= 4 ? 'Phone very hot' : 'Phone hot', 'wait');
-    $('#heat').title = `Phone at ${ps.tempC ?? '?'}°C: bitrate lowered to ${Math.round((ps.kbps || 0) / 100) / 10} Mb/s to cool down. Remove the case or use a fan`;
+    setStatus($('#heat'), t((ps.thermal | 0) >= 4 ? 'Phone very hot' : 'Phone hot'), 'wait');
+    $('#heat').title = t('Phone at {0}°C: bitrate lowered to {1} Mb/s to cool down. Remove the case or use a fan', ps.tempC ?? '?', Math.round((ps.kbps || 0) / 100) / 10);
   }
-  setStatus($('#mic'), s.audio ? 'Mic' : 'Mic needs VB-Cable', s.audio ? (s.streaming ? 'ok' : '') : 'wait');
-  $('#mic').title = s.audio ? `Phone mic plays into ${s.audio}. Pick "CABLE Output" in your call app` : 'Install VB-Audio Cable to use the phone as a microphone';
+  setStatus($('#mic'), t(s.audio ? 'Mic' : 'Mic needs VB-Cable'), s.audio ? (s.streaming ? 'ok' : '') : 'wait');
+  $('#mic').title = s.audio ? t('Phone mic plays into {0}. Pick "CABLE Output" in your call app', s.audio) : t('Install VB-Audio Cable to use the phone as a microphone');
 }
 
 // Theme: Midnight Gothic (dark) or Antique Parchment (light), remembered per PC.
@@ -179,7 +182,7 @@ function renderStats(s) {
   const btn = $('#theme');
   const paint = () => {
     const dark = document.documentElement.dataset.theme === 'dark';
-    btn.replaceChildren(icon(dark ? 'sun' : 'moon'), dark ? 'Light' : 'Dark');
+    btn.replaceChildren(icon(dark ? 'sun' : 'moon'), t(dark ? 'Light' : 'Dark'));
   };
   btn.addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';

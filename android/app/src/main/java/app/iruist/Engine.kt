@@ -169,7 +169,7 @@ object Engine {
                     link = null
                     _status.value = _status.value.copy(
                         phase = Phase.Pairing,
-                        message = "This PC's security key changed. If Iruist was reinstalled there, enter its new code. If not, someone may be pretending to be your PC.",
+                        message = tr("This PC's security key changed. If Iruist was reinstalled there, enter its new code. If not, someone may be pretending to be your PC."),
                     )
                 }
             }
@@ -250,8 +250,8 @@ object Engine {
                 _status.value = _status.value.copy(
                     phase = Phase.Pairing,
                     message = when {
-                        locked > 0 -> "Too many wrong codes. Wait $locked s, then enter the new code shown on the PC."
-                        m.optBoolean("bad") -> "Wrong code. Check the code in Iruist on the PC."
+                        locked > 0 -> tr("Too many wrong codes. Wait {0} s, then enter the new code shown on the PC.", locked)
+                        m.optBoolean("bad") -> tr("Wrong code. Check the code in Iruist on the PC.")
                         else -> null
                     },
                 )
@@ -343,7 +343,7 @@ object Engine {
         abrKbps = 0; goodSeconds = 0
         val s = _state.value
         val lens = currentLens() ?: camera.defaultLens() ?: run {
-            _status.value = _status.value.copy(message = "No camera found"); return
+            _status.value = _status.value.copy(message = tr("No camera found")); return
         }
         val modes = camera.modes(lens)
         val want = Mode(s.optInt("width", 1920), s.optInt("height", 1080), s.optInt("fps", 30))
@@ -361,7 +361,7 @@ object Engine {
             Encoder(mode.w, mode.h, mode.fps, bitrate, ::onEncoded)
         } catch (e: Exception) {
             Log.w(TAG, "encoder", e)
-            _status.value = _status.value.copy(message = "Video encoder unavailable for ${mode.h}p${mode.fps}")
+            _status.value = _status.value.copy(message = tr("Video encoder unavailable for {0}", "${mode.h}p${mode.fps}"))
             null
         }
         val enc = encoder ?: return

@@ -1,5 +1,7 @@
 // Shared by desk.js and bubble.js: connection, ePTZ math, drawing, control panel.
 
+import { t as tr, LANGS, setLang } from '/i18n.js';
+
 export const MAX_ZOOM = 8;
 
 // ---------- connection ----------
@@ -304,18 +306,21 @@ const WB_PRESETS = [
   ['5500', 'Daylight'], ['6500', 'Cloudy'], ['7500', 'Shade'], ['manual', 'Custom'],
 ];
 
+const TEXT_ATTRS = new Set(['title', 'aria-label', 'alt', 'placeholder']);
+
 export function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
-    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : v);
+    else if (v !== undefined && v !== null && v !== false) el.setAttribute(k, v === true ? '' : TEXT_ATTRS.has(k) ? tr(v) : v);
   }
-  for (const k of kids.flat()) if (k != null) el.append(k);
+  // Text children are interface text: shown in the chosen language.
+  for (const k of kids.flat()) if (k != null) el.append(typeof k === 'string' ? tr(k) : k);
   return el;
 }
 
-const fmtShutter = (v) => { if (!(v > 0)) return 'Auto'; const s = v * 1e-4; return s >= 0.5 ? `${s.toFixed(1)}s` : `1/${Math.round(1 / s)}`; };
+const fmtShutter = (v) => { if (!(v > 0)) return tr('Auto'); const s = v * 1e-4; return s >= 0.5 ? `${s.toFixed(1)}s` : `1/${Math.round(1 / s)}`; };
 const fill = (input) => {
   const min = +input.min, max = +input.max;
   input.style.setProperty('--p', `${max > min ? ((+input.value - min) / (max - min)) * 100 : 0}%`);
@@ -329,7 +334,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
   let state = {}, caps = null, capsKey = '', outputs = [], autostart = false;
   let pair = { code: '', required: true, count: 0 };
   const pairCode = h('b', { class: 'paircode' }, '');
-  const forgetBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Every phone has to enter a code again on Wi-Fi', onclick: () => { if (confirm('Forget all paired phones? They will need the code again on Wi-Fi.')) raw({ t: 'forgetPhones' }); } }, icon('x'), 'Forget paired phones');
+  const forgetBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Every phone has to enter a code again on Wi-Fi', onclick: () => { if (confirm(tr('Forget all paired phones? They will need the code again on Wi-Fi.'))) raw({ t: 'forgetPhones' }); } }, icon('x'), 'Forget paired phones');
   const verText = h('span', { class: 'ver' }, '');
   const checkBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Ask GitHub for a newer version now', onclick: () => raw({ t: 'checkUpdate' }) }, icon('download'), 'Check for updates');
   function showVersion(v, check, upd) {
@@ -397,6 +402,13 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
     return h('div', { class: 'row' }, h('span', { class: 'lbl' }, label), h('div', { class: 'seg' }, btns));
   }
 
+  function langPicker() {
+    const sel = h('select', { 'aria-label': 'Language', onchange: () => setLang(sel.value) },
+      h('option', { value: 'auto' }, 'System language'), LANGS.map(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; return o; }));
+    sel.value = localStorage.lang || 'auto';
+    return h('label', { class: 'row' }, h('span', { class: 'lbl' }, 'Language'), sel);
+  }
+
   const group = (title, ...rows) => h('section', { class: 'group' }, h('h3', {}, title), ...rows);
 
   function render() {
@@ -433,7 +445,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
           ...builtIn.map(([name, p]) => h('span', { class: 'preset' }, h('button', { type: 'button', title: `Apply ${name}`, onclick: () => send(p) }, name))),
           ...(items || []).map((p, i) => h('span', { class: 'preset' },
             h('button', { type: 'button', title: `Apply ${p.name}`, onclick: () => send(p.v) }, p.name),
-            h('button', { type: 'button', class: 'x', title: `Delete ${p.name}`, onclick: () => send({ profiles: (state.profiles || []).filter((_, j) => j !== i) }) }, icon('x')))));
+            h('button', { type: 'button', class: 'x', title: tr('Delete {0}', p.name), onclick: () => send({ profiles: (state.profiles || []).filter((_, j) => j !== i) }) }, icon('x')))));
       },
     });
     const pname = h('input', { type: 'text', maxlength: 24, placeholder: 'Profile name', 'aria-label': 'Profile name' });
@@ -450,7 +462,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
       h('div', { class: 'preset-new' }, pname, h('button', { type: 'button', class: 'btn', onclick: psave }, icon('plus'), 'Save current')),
       h('div', { class: 'row btns' }, h('button', {
         type: 'button', class: 'btn ghost', title: 'Exposure, focus, white balance, image, framing and orientation back to automatic',
-        onclick: () => { if (confirm('Reset exposure, focus, white balance, image and framing to automatic?')) send({ reset: true }); },
+        onclick: () => { if (confirm(tr('Reset exposure, focus, white balance, image and framing to automatic?'))) send({ reset: true }); },
       }, icon('reset'), 'Reset picture settings')),
       h('p', { class: 'hint' }, 'Settings are also remembered for each phone')));
 
@@ -468,7 +480,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
         list.replaceChildren(...(items || []).map((p, i) =>
           h('span', { class: 'preset' },
             h('button', { type: 'button', title: `Go to ${p.name}`, onclick: () => send({ ez: p.ez, cx: p.cx, cy: p.cy, ...(p.deviceId && p.deviceId !== state.deviceId ? { deviceId: p.deviceId } : {}) }) }, p.name),
-            h('button', { type: 'button', class: 'x', title: `Delete ${p.name}`, onclick: () => send({ presets: (state.presets || []).filter((_, j) => j !== i) }) }, icon('x')))));
+            h('button', { type: 'button', class: 'x', title: tr('Delete {0}', p.name), onclick: () => send({ presets: (state.presets || []).filter((_, j) => j !== i) }) }, icon('x')))));
       },
     });
     const nameInput = h('input', { type: 'text', maxlength: 24, placeholder: 'Preset name', 'aria-label': 'Preset name' });
@@ -498,7 +510,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
     if (t.exposureMode && t.exposureMode.includes('manual')) ex.push(toggle('aeLock', 'Lock exposure'));
     if (t.iso) {
       ex.push(toggle('iso', 'Auto ISO', (on) => send({ iso: on ? 0 : Math.round(Math.sqrt(t.iso.min * t.iso.max)) })));
-      ex.push(slider('iso', 'ISO', Math.max(1, t.iso.min), t.iso.max, 1, (v) => (v > 0 ? Math.round(v) : 'Auto'), { log: true }));
+      ex.push(slider('iso', 'ISO', Math.max(1, t.iso.min), t.iso.max, 1, (v) => (v > 0 ? Math.round(v) : tr('Auto')), { log: true }));
     }
     if (t.exposureTime) {
       ex.push(toggle('shutter', 'Auto shutter', (on) => send({ shutter: on ? 0 : Math.min(t.exposureTime.max, 333) })));
@@ -565,7 +577,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
         const f = file.files && file.files[0];
         file.value = '';
         if (!f) return;
-        try { rawBin(await backgroundMessage(f)); } catch { alert('That picture could not be opened.'); }
+        try { rawBin(await backgroundMessage(f)); } catch { alert(tr('That picture could not be opened.')); }
       });
       const rm = h('button', { type: 'button', class: 'btn ghost', onclick: () => rawBin(new Uint8Array([9]).buffer) }, icon('x'), 'Remove picture');
       live.set('bgImage#x', { set: (v) => (rm.hidden = !v) });
@@ -588,6 +600,7 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Pairing code'), pairCode),
       toggle('__pair', 'Ask new phones for the code', (on) => raw({ t: 'pairRequired', on }), 'On Wi-Fi only. USB is trusted. Keep this on in public places'),
       h('div', { class: 'row btns' }, forgetBtn),
+      langPicker(),
       toggle('__autostart', 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Version'), verText),
       h('div', { class: 'row btns' }, checkBtn),

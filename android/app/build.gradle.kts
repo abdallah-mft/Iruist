@@ -4,6 +4,9 @@ plugins {
 }
 
 android {
+    // Translations shared with the PC app: assets/lang/<code>.json.
+    sourceSets.getByName("main").assets.srcDirs("../../i18n")
+
     namespace = "app.iruist"
     compileSdk = 37
     compileSdkMinor = 1

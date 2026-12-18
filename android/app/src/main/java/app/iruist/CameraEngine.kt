@@ -304,7 +304,7 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
                 }
                 override fun onDisconnected(d: CameraDevice) {
                     d.close()
-                    if (token == openToken) { device = null; onError("Camera in use by another app") }
+                    if (token == openToken) { device = null; onError(tr("Camera in use by another app")) }
                 }
                 override fun onError(d: CameraDevice, error: Int) {
                     d.close()
@@ -313,7 +313,7 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
             })
         } catch (e: Exception) {
             Log.w(TAG, "openCamera", e)
-            onError(e.message ?: "Cannot open camera")
+            onError(e.message ?: tr("Cannot open camera"))
         }
     }
 
@@ -350,13 +350,13 @@ class CameraEngine(private val ctx: Context, private val handler: Handler) {
                         onStarted()
                     }
                     override fun onConfigureFailed(s: CameraCaptureSession) {
-                        onError("This camera cannot stream ${mode.w}×${mode.h} at ${mode.fps} fps")
+                        onError(tr("This camera cannot stream {0} at {1} fps", "${mode.w}×${mode.h}", mode.fps))
                     }
                 },
             ))
         } catch (e: Exception) {
             Log.w(TAG, "createCaptureSession", e)
-            onError(e.message ?: "Camera session failed")
+            onError(e.message ?: tr("Camera session failed"))
         }
     }
 

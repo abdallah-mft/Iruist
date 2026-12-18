@@ -26,7 +26,8 @@
         android:dataExtractionRules="@xml/data_extraction"
         android:fullBackupContent="false"
         android:networkSecurityConfig="@xml/network_security"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:localeConfig="@xml/locales_config">
 
         <activity
             android:name=".MainActivity"

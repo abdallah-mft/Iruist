@@ -2,6 +2,9 @@
 // The window is transparent; the page draws the circle (or rounded square) with smooth
 // edges. Left-drag moves it, right-drag scales it (around its center), like CameraThing.
 import { drawLoop, pauseWhenHidden, connect, createVideo, drawView, easeVp, clampVp, orientationOf, lookFilter } from '/controls.js';
+import { initLang } from '/i18n.js';
+
+await initLang();
 
 const $ = (s) => document.querySelector(s);
 const bub = $('#bub'), canvas = $('#view'), ctx = canvas.getContext('2d', { alpha: true });

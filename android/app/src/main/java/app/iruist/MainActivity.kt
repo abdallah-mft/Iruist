@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Lang.init(this)
         super.onCreate(savedInstanceState)
         // A crash is saved and sent to the PC log on the next connection.
         val prev = Thread.getDefaultUncaughtExceptionHandler()

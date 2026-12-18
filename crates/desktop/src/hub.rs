@@ -554,6 +554,8 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/app.css", asset!("../web/app.css", "text/css"))
         .route("/controls.js", asset!("../web/controls.js", "text/javascript"))
         .route("/desk.js", asset!("../web/desk.js", "text/javascript"))
+        .route("/i18n.js", asset!("../web/i18n.js", "text/javascript"))
+        .route("/lang/{file}", get(lang_file))
         .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
         .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
         .route("/logo.png", static_bytes!("../web/logo.png", "image/png"))
@@ -601,6 +603,20 @@ async fn info_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMa
         return axum::http::StatusCode::FORBIDDEN.into_response();
     }
     axum::Json(h.info()).into_response()
+}
+
+/// Translations (i18n/lang in the repository, shared with the phone app).
+async fn lang_file(axum::extract::Path(file): axum::extract::Path<String>) -> Response {
+    macro_rules! langs {
+        ($($c:literal),*) => {
+            match file.as_str() {
+                $(concat!($c, ".json") => include_str!(concat!("../../../i18n/lang/", $c, ".json")),)*
+                _ => return axum::http::StatusCode::NOT_FOUND.into_response(),
+            }
+        };
+    }
+    let body = langs!("ar", "bn", "de", "es", "fa", "fr", "hi", "id", "it", "ja", "ko", "pl", "pt", "ru", "th", "tr", "ur", "vi", "zh");
+    ([(header::CONTENT_TYPE, "application/json; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], body).into_response()
 }
 
 async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {

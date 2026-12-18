@@ -1,5 +1,6 @@
 package app.iruist.ui
 
+import app.iruist.tr
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -251,7 +252,8 @@ object Ic {
 // ---------- controls ----------
 
 @Composable
-fun RoundButton(icon: ImageVector, label: String, on: Boolean = false, onClick: () -> Unit) {
+fun RoundButton(icon: ImageVector, text: String, on: Boolean = false, onClick: () -> Unit) {
+    val label = tr(text)
     Box(
         Modifier.size(50.dp)
             .sketch(fill = if (on) C.goldFill else C.surface, shadow = C.accentFill, circle = true, seed = label.hashCode())
@@ -273,7 +275,7 @@ fun Button(text: String, primary: Boolean = false, icon: ImageVector? = null, mo
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Icon(icon, null, tint = C.ink, modifier = Modifier.size(18.dp))
-        Text(text, style = T.button)
+        Text(tr(text), style = T.button)
     }
 }
 
@@ -281,7 +283,7 @@ fun Button(text: String, primary: Boolean = false, icon: ImageVector? = null, mo
 fun Group(title: String, content: @Composable () -> Unit) {
     val line = C.line
     Column(Modifier.fillMaxWidth().drawBehind { dashedLine(size.height - 1.dp.toPx(), line) }.padding(top = 14.dp, bottom = 18.dp)) {
-        Text(title, style = T.heading)
+        Text(tr(title), style = T.heading)
         Spacer(Modifier.height(6.dp))
         content()
     }
@@ -290,7 +292,7 @@ fun Group(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun LabeledRow(label: String, content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = T.body2, modifier = Modifier.width(104.dp))
+        Text(tr(label), style = T.body2, modifier = Modifier.width(104.dp))
         content()
     }
 }
@@ -368,7 +370,7 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onChange(!checked) },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = T.body2, modifier = Modifier.weight(1f))
+        Text(tr(label), style = T.body2, modifier = Modifier.weight(1f))
         SketchSwitch(checked, onChange)
     }
 }
@@ -384,12 +386,12 @@ fun ChoiceRow(label: String, options: List<Pair<String, String>>, selected: Stri
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(options.firstOrNull { it.first == selected }?.second ?: "—", style = T.body, modifier = Modifier.weight(1f))
+                Text(tr(options.firstOrNull { it.first == selected }?.second ?: "—"), style = T.body, modifier = Modifier.weight(1f))
                 Icon(Ic.chevron, null, tint = C.ink, modifier = Modifier.size(18.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = C.surface) {
                 options.forEach { (v, t) ->
-                    DropdownMenuItem(text = { Text(t, style = T.body) }, onClick = { open = false; onPick(v) })
+                    DropdownMenuItem(text = { Text(tr(t), style = T.body) }, onClick = { open = false; onPick(v) })
                 }
             }
         }
@@ -408,7 +410,7 @@ fun SegmentRow(label: String, options: List<Pair<String, String>>, selected: Str
                         .drawBehind { if (on) drawRoundRect(fill, cornerRadius = CornerRadius(8.dp.toPx())) }
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(v) },
                     contentAlignment = Alignment.Center,
-                ) { Text(t, style = T.button.copy(fontSize = 15.sp, color = if (on) C.ink else C.muted)) }
+                ) { Text(tr(t), style = T.button.copy(fontSize = 15.sp, color = if (on) C.ink else C.muted)) }
             }
         }
     }
