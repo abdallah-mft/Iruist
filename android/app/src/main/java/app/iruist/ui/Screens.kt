@@ -38,6 +38,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.collectAsState
@@ -88,7 +90,11 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
     Box(Modifier.fillMaxSize().background(C.paper)) {
     Row(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 40.dp, vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            Text("Iruist", style = T.heading.copy(color = C.muted))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Same proportions as the PC header: the mark about 1.6x the text size.
+                androidx.compose.foundation.Image(painterResource(app.iruist.R.drawable.logo), contentDescription = null, modifier = Modifier.size(34.dp))
+                Text("Iruist", style = T.heading.copy(color = C.muted))
+            }
             Spacer(Modifier.height(8.dp))
             val mark = C.goldFill
             Text("Use this phone as", style = T.title)
@@ -100,9 +106,24 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             val update by app.iruist.Updates.latest.collectAsState()
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val openSite = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.iruist.Updates.SITE))) } }
+            val progress by app.iruist.Updates.progress.collectAsState()
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
             update?.let { v ->
                 Spacer(Modifier.height(20.dp))
-                Button("Update app to $v", onClick = { openSite() })
+                val pct = progress?.toIntOrNull()
+                Button(
+                    when {
+                        pct != null -> "Downloading $pct%"
+                        progress == "install" -> "Installing..."
+                        else -> "Update app to $v"
+                    },
+                    primary = true,
+                    onClick = { scope.launch { app.iruist.Updates.install(ctx.applicationContext) } },
+                )
+                progress?.takeIf { it.toIntOrNull() == null && it != "install" }?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(it, style = T.body2.copy(color = C.red))
+                }
             }
             Spacer(Modifier.height(12.dp))
             Text(
