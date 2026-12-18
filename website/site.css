@@ -1,0 +1,51 @@
+/* Iruist site: sketch-ui kit tuned to the app's palette (Midnight Gothic / Antique Parchment). */
+:root { --paper:#F6F0E4; --surface:#FFFCF5; --ink:#0B0F1D; --muted:#4A4A57; --blue:#4B3FA8; --orange:#9A4A12;
+  --blue-fill:#CFCAFF; --yellow-fill:#FAE3AE; --green-fill:#9CC7A4; }
+[data-theme="dark"] { --paper:#0B0F1D; --surface:#151A2E; --ink:#F3EFE6; --muted:#B9BCCB; --blue:#CFCAFF; --orange:#FAE3AE;
+  --blue-fill:#3B3470; --yellow-fill:#5E5020; --green-fill:#2F5A3B; }
+
+.top { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1.25rem 0; }
+.brand { display:inline-flex; align-items:center; gap:.6rem; font:700 1.6rem/1 var(--font-hand); color:var(--ink); text-decoration:none; }
+.top nav { gap:1.25rem; }
+.top nav a { color:var(--ink); font:700 1.05rem/1 var(--font-hand); text-decoration:none; }
+.top nav a:hover { text-decoration:underline; }
+.theme { min-height:40px; padding:.2rem .9rem; box-shadow:none; }
+
+.hero { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 7fr); gap:3rem; align-items:center; padding:2.5rem 0 3.5rem; }
+.lead { font-size:1.15rem; }
+.small { font-size:.92rem; margin-top:1rem; }
+.pitch .row { margin-top:1.5rem; }
+
+.shot { margin:0; padding:8px; background:var(--surface); box-shadow:8px 8px 0 var(--blue-fill); }
+.shot img { display:block; width:100%; height:auto; border-radius:10px; }
+.shot.narrow { max-width:340px; justify-self:center; }
+[data-theme="dark"] .only-light, [data-theme="light"] .only-dark { display:none; }
+
+.block { padding:3rem 0; border-top:2px dashed color-mix(in srgb, var(--ink) 20%, transparent); }
+.center { text-align:center; margin:1.5rem auto 0; }
+.align-center { align-items:center; }
+
+.features { list-style:none; margin:0; padding:0; display:grid; gap:1.75rem; }
+.features li { display:flex; gap:1rem; align-items:flex-start; }
+.features h3 { margin-bottom:.2rem; }
+.features p { margin:0; }
+.doodle-sm { flex:none; }
+[data-theme="dark"] .doodle-sm { background:#F3EFE6; border-radius:48% 52% 46% 54%; padding:4px; width:44px; height:44px; }
+
+.bubble { margin:0; display:grid; place-items:center; }
+.bubble img { width:min(320px, 80%); height:auto; border-radius:50%; }
+
+th[scope="row"] { width:9rem; vertical-align:top; border-bottom:2px dashed color-mix(in srgb, var(--ink) 25%, transparent); }
+
+.foot { padding:2rem 0 3rem; border-top:2px dashed color-mix(in srgb, var(--ink) 20%, transparent); }
+
+@media (max-width:860px) {
+  .hero { grid-template-columns:1fr; gap:2rem; padding-top:1rem; }
+}
+@media (max-width:640px) {
+  .top nav { gap:.75rem; flex-wrap:nowrap; }
+  .top nav a { font-size:.95rem; }
+  .brand { font-size:1.3rem; }
+  .brand img { width:36px; height:36px; }
+  .theme { min-height:36px; padding:.1rem .6rem; }
+}

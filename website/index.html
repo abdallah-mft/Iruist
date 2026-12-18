@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iruist: your Android phone as a webcam for Windows</title>
+<meta name="description" content="Iruist turns an Android phone into a webcam and microphone for Windows. Wi-Fi or USB, full camera control from the PC. Free and open source.">
+<meta property="og:title" content="Iruist: your Android phone as a webcam for Windows">
+<meta property="og:description" content="Wi-Fi or USB, full camera control from the PC. Free and open source.">
+<meta property="og:image" content="https://iruist.pages.dev/img/app-dark.webp">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="sketch-ui.css">
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');</script>
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="#"><img src="img/logo.png" alt="" width="44" height="44">Iruist</a>
+  <nav class="row">
+    <a href="#how">How it works</a>
+    <a href="#features" class="hide-narrow">Features</a>
+    <a href="https://github.com/abdallah-mft/Iruist">GitHub</a>
+    <button class="btn theme" type="button" id="theme" aria-label="Switch light and dark theme">Light</button>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <div class="pitch">
+      <h1>Your phone is <span class="mark">the better webcam</span></h1>
+      <p class="lead">Iruist turns an Android phone into a camera and microphone for your Windows PC. Pick it in Zoom, Teams, Discord or OBS like any webcam, and control the phone's camera from the PC.</p>
+      <div class="row">
+        <a class="btn btn-primary" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.0/Iruist-Setup-0.1.0.exe">Download for Windows</a>
+        <a class="btn" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.0/Iruist.apk">Get the Android app</a>
+      </div>
+      <p class="muted small">Version 0.1.0 · Windows 10 and 11 · Android 10 and newer · <a href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.0/Iruist-0.1.0-portable.zip">Portable zip</a></p>
+    </div>
+    <figure class="shot sketch">
+      <img class="only-dark" src="img/app-dark.webp" alt="The Iruist window: live camera preview, stream stats and the camera control panel" width="1600" height="1000">
+      <img class="only-light" src="img/app-light.webp" alt="The Iruist window in the light theme" width="1600" height="1000">
+    </figure>
+  </section>
+
+  <section id="how" class="wrap block">
+    <h2>Set up in a minute</h2>
+    <ol class="road">
+      <li>Install Iruist on the PC</li>
+      <li>Install the app on the phone</li>
+      <li>Pick your PC and enter its pairing code once</li>
+      <li>Choose Iruist Camera in your call app</li>
+    </ol>
+    <p class="muted center">With a USB cable and USB debugging on, the phone app opens and connects by itself.</p>
+  </section>
+
+  <section id="features" class="wrap block split">
+    <ul class="features">
+      <li><img class="doodle-sm" src="img/gauge.svg" alt=""><div><h3>Sharp and smooth</h3><p>Up to 1440p or 4K and 60 fps where the phone allows it, decoded on your graphics card with a fallback to the processor.</p></div></li>
+      <li><img class="doodle-sm" src="img/plug.svg" alt=""><div><h3>Wi-Fi or USB</h3><p>Switches to the cable when you plug in, and reconnects by itself after sleep or a network change.</p></div></li>
+      <li><img class="doodle-sm" src="img/laptop.svg" alt=""><div><h3>Control from the PC</h3><p>Lens, zoom, exposure, ISO, shutter, focus, white balance, tap to focus, auto-framing and saved profiles.</p></div></li>
+      <li><img class="doodle-sm" src="img/shield.svg" alt=""><div><h3>Private on any network</h3><p>Phones pair with a one-time code. Video on Wi-Fi is encrypted, and the phone checks it is talking to your PC.</p></div></li>
+    </ul>
+    <figure class="shot sketch narrow">
+      <img src="img/controls-dark.webp" alt="Camera controls: profiles, lens, framing and exposure" width="500" height="875" loading="lazy">
+    </figure>
+  </section>
+
+  <section class="wrap block split align-center">
+    <figure class="bubble"><img src="img/bubble-dark.webp" alt="The round camera bubble floating over the desktop" width="600" height="600" loading="lazy"></figure>
+    <div>
+      <h2>A camera bubble for recordings</h2>
+      <p>Float your camera in a circle above every window while you record a tutorial or a game. Drag it, snap it to a corner, resize it with a right-drag, and press Ctrl+Alt+B to show or hide it.</p>
+      <p class="note">Clicks can pass through it: Ctrl+Alt+P</p>
+    </div>
+  </section>
+
+  <section class="wrap block">
+    <h2>Good to know</h2>
+    <div class="table-scroll">
+      <table>
+        <tbody>
+          <tr><th scope="row">Works in</th><td>Zoom, Teams, Discord, OBS, Chrome, Edge and other apps that list DirectShow cameras. Not the Windows Camera app.</td></tr>
+          <tr><th scope="row">Microphone</th><td>Install the free <a href="https://vb-audio.com/Cable/">VB-Audio Cable</a>, then pick "CABLE Output" as the microphone.</td></tr>
+          <tr><th scope="row">Public Wi-Fi</th><td>Many public networks block devices from seeing each other. Use a USB cable there.</td></tr>
+          <tr><th scope="row">First start</th><td>Windows may warn about an unknown publisher because the app is not code-signed yet. Choose More info, then Run anyway.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p class="muted">Iruist is free and open source under the MIT license. <a href="https://github.com/abdallah-mft/Iruist">Source code</a> · <a href="https://github.com/abdallah-mft/Iruist/releases">All releases</a> · <a href="https://github.com/abdallah-mft/Iruist/issues">Report a problem</a></p>
+</footer>
+
+<script>
+  const btn = document.getElementById('theme');
+  const paint = () => { btn.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'; };
+  btn.onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.theme = t; paint(); };
+  paint();
+</script>
+</body>
+</html>
