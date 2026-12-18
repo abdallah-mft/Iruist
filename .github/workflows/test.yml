@@ -107,13 +107,18 @@ jobs:
           if (Test-Path 'C:\Program Files\Iruist\iruist.exe') { throw 'still installed' }
           if (Get-NetFirewallRule -DisplayName Iruist -ErrorAction SilentlyContinue) { throw 'firewall rule left behind' }
 
+      - name: Collect logs
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          Copy-Item install.log, "$env:APPDATA\Iruist\*.log" logs -ErrorAction SilentlyContinue
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-logs
-          path: |
-            install.log
-            ~/AppData/Roaming/Iruist/*.log
+          path: logs
           if-no-files-found: ignore
 
   android-build:
