@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M21 4.6C29 4 41 4.4 46.5 4.8C55 5.4 59.4 10 59.4 18.5C59.8 27 59.6 38 59.2 45.8C58.8 54.6 54.2 59.4 45.4 59.3C37 59.6 27 59.6 18.6 59.2C9.8 58.8 4.7 54.4 4.8 45.5C4.4 37 4.5 27 4.9 18.4C5.3 9.6 10.6 5 21 4.6Z" fill="#CFCAFF" stroke="#0B0F1D" stroke-width="3" stroke-linejoin="round"/>
-  <circle cx="30" cy="35" r="17" fill="#0B0F1D"/>
-  <circle cx="30" cy="35" r="10.5" fill="none" stroke="#FAE3AE" stroke-width="4.5"/>
-  <circle cx="30" cy="35" r="4.6" fill="#CFCAFF"/>
-  <circle cx="25.4" cy="30.4" r="2.3" fill="#FFFFFF"/>
-  <circle cx="48" cy="16.5" r="6" fill="#9CC7A4" stroke="#0B0F1D" stroke-width="2.6"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#FBF3E4"/>
+  <g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.3" transform="translate(32 32) scale(0.9) translate(-32 -32)">
+    <g transform="translate(1.5 1.6)" stroke="#CFCAFF" fill="#CFCAFF"><g transform="rotate(-12 12.75 31.75)"><path d="M9.90,21.00H15.60A3.4,3.4 0 0 1 19.00,24.40V39.10A3.4,3.4 0 0 1 15.60,42.50H9.90A3.4,3.4 0 0 1 6.50,39.10V24.40A3.4,3.4 0 0 1 9.90,21.00Z"/></g><path d="M22.81,33.12A9.5,9.5 0 0 1 38.19,33.12" fill="none"/><path d="M25.97,35.41A5.6,5.6 0 0 1 35.03,35.41" fill="none"/><path d="M43.40,22.50H55.60A2.4,2.4 0 0 1 58.00,24.90V33.60A2.4,2.4 0 0 1 55.60,36.00H43.40A2.4,2.4 0 0 1 41.00,33.60V24.90A2.4,2.4 0 0 1 43.40,22.50Z"/><path d="M49.5,36.0V41.1M45.2,42.1H53.8" fill="none"/><circle cx="30.5" cy="38.900000000000006" r="1.95" stroke="none"/></g>
+    <g stroke="#0B0F1D" fill="#FBF3E4"><g transform="rotate(-12 12.75 31.75)"><path d="M9.90,21.00H15.60A3.4,3.4 0 0 1 19.00,24.40V39.10A3.4,3.4 0 0 1 15.60,42.50H9.90A3.4,3.4 0 0 1 6.50,39.10V24.40A3.4,3.4 0 0 1 9.90,21.00Z"/></g><path d="M22.81,33.12A9.5,9.5 0 0 1 38.19,33.12" fill="none"/><path d="M25.97,35.41A5.6,5.6 0 0 1 35.03,35.41" fill="none"/><path d="M43.40,22.50H55.60A2.4,2.4 0 0 1 58.00,24.90V33.60A2.4,2.4 0 0 1 55.60,36.00H43.40A2.4,2.4 0 0 1 41.00,33.60V24.90A2.4,2.4 0 0 1 43.40,22.50Z"/><path d="M49.5,36.0V41.1M45.2,42.1H53.8" fill="none"/><circle cx="30.5" cy="38.900000000000006" r="1.95" fill="#0B0F1D" stroke="none"/></g>
+    <g transform="rotate(-12 12.75 31.75)"><circle cx="11.4" cy="26.1" r="1.9" fill="#FAE3AE" stroke="#0B0F1D" stroke-width="1.5"/></g>
+  </g>
 </svg>

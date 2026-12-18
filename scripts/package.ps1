@@ -32,7 +32,12 @@ Copy-Item $out $portable -Recurse
 Set-Content "$portable\portable.txt" "Portable Iruist: settings are kept in the data folder next to iruist.exe.`r`nFirst run: click 'Set up camera' in the Iruist window (one admin prompt) so apps can see the Iruist Camera.`r`nNeeds Microsoft Edge WebView2 (built into Windows 11; on Windows 10 get it from microsoft.com/edge/webview2)."
 $zip = Join-Path $root "dist\Iruist-$version-portable.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
-Compress-Archive -Path $portable -DestinationPath $zip
+# .NET zip with retries: a virus scan of the fresh exe can briefly lock it (Compress-Archive gives up).
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+for ($try = 1; ; $try++) {
+    try { [IO.Compression.ZipFile]::CreateFromDirectory($portable, $zip, 'Optimal', $true); break }
+    catch { if ($try -ge 10) { throw }; Remove-Item $zip -ErrorAction SilentlyContinue; Start-Sleep 2 }
+}
 Remove-Item $portable -Recurse -Force
 
 # WebView2 bootstrapper (Microsoft's redistributable), fetched once.

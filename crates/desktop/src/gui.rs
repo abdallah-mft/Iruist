@@ -279,49 +279,13 @@ pub fn claim_instance() -> Option<std::net::TcpListener> {
     }
 }
 
-/// App mark, drawn at any size: lavender tile with an ink outline, midnight
-/// lens with a gold ring and glint, sage signal dot. Same geometry as web/logo.svg.
+/// App mark (phone, Wi-Fi, monitor) as raw RGBA, rendered from web/logo.svg into
+/// assets/icon{32,64}.rgba. Sizes: 32 (tray) and 64 (windows).
 fn icon_rgba(size: u32) -> Vec<u8> {
-    let k = size as f32 / 64.0;
-    let mut px = vec![0u8; (size * size * 4) as usize];
-    // Coverage of a shape from its signed distance (in output pixels).
-    let cov = |d: f32| (0.5 - d).clamp(0.0, 1.0);
-    let over = |dst: &mut [u8], c: [u8; 3], a: f32| {
-        if a <= 0.0 {
-            return;
-        }
-        let da = dst[3] as f32 / 255.0;
-        let oa = a + da * (1.0 - a);
-        for i in 0..3 {
-            let v = (c[i] as f32 * a + dst[i] as f32 * da * (1.0 - a)) / oa.max(1e-6);
-            dst[i] = v as u8;
-        }
-        dst[3] = (oa * 255.0) as u8;
-    };
-    for y in 0..size {
-        for x in 0..size {
-            let (fx, fy) = ((x as f32 + 0.5) / k, (y as f32 + 0.5) / k);
-            let i = ((y * size + x) * 4) as usize;
-            let p = &mut px[i..i + 4];
-            let circle = |cx: f32, cy: f32, r: f32| (((fx - cx).powi(2) + (fy - cy).powi(2)).sqrt() - r) * k;
-            // Rounded tile 4.5..59.5, radius 16.
-            let (hx, hy, r) = (27.5f32, 27.5f32, 16.0f32);
-            let qx = (fx - 32.0).abs() - (hx - r);
-            let qy = (fy - 32.0).abs() - (hy - r);
-            let tile = ((qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - r) * k;
-            let stroke = (1.5 * k).max(0.8);
-            over(p, [11, 15, 29], cov(tile - stroke));
-            over(p, [207, 202, 255], cov(tile + stroke));
-            over(p, [11, 15, 29], cov(circle(30.0, 35.0, 17.0)));
-            let ring = circle(30.0, 35.0, 10.5).abs() - 2.25 * k;
-            over(p, [250, 227, 174], cov(ring));
-            over(p, [207, 202, 255], cov(circle(30.0, 35.0, 4.6)));
-            over(p, [255, 255, 255], cov(circle(25.4, 30.4, 2.3)));
-            over(p, [11, 15, 29], cov(circle(48.0, 16.5, 7.3)));
-            over(p, [156, 199, 164], cov(circle(48.0, 16.5, 6.0 - 1.3)));
-        }
+    match size {
+        32 => include_bytes!("../assets/icon32.rgba").to_vec(),
+        _ => include_bytes!("../assets/icon64.rgba").to_vec(),
     }
-    px
 }
 
 const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -615,14 +579,4 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
             save_spot(&spot);
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    /// Writes the icon as raw RGBA to IRUIST_ICON_OUT for a visual check.
-    #[test]
-    fn icon_dump() {
-        let Ok(out) = std::env::var("IRUIST_ICON_OUT") else { return };
-        std::fs::write(out, super::icon_rgba(128)).unwrap();
-    }
 }

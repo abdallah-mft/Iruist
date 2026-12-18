@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Iruist mark background: lavender tile. -->
+<!-- Iruist mark background: parchment tile. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#CFCAFF" />
+    <solid android:color="#FBF3E4" />
 </shape>
