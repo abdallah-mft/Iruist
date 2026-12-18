@@ -69,6 +69,10 @@ The PC side is written in Rust: networking, encryption, video decoding, the virt
 - Turn off VPNs on both, or type the PC's address in the app. Iruist lists it under "Phone can't find this PC?".
 - Some antivirus apps (Avast, AVG) hold new unsigned programs for a scan the first time. Let the scan finish, or allow Iruist in the antivirus.
 
+## Help test it
+
+Different phones and PCs behave differently. [TESTING.md](TESTING.md) has a 15-minute checklist and a report form.
+
 ## Known limits
 
 - Not code-signed. Signing certificates cost money every year and Iruist is free, so Windows shows an unknown-publisher warning. Choose More info, then Run anyway.

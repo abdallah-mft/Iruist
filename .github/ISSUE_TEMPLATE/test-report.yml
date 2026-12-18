@@ -1,0 +1,43 @@
+name: Test report
+description: How Iruist worked on your PC and phone
+title: "Test: <phone model> + <Windows version>"
+labels: [test-report]
+body:
+  - type: input
+    id: pc
+    attributes:
+      label: PC
+      description: Windows version, laptop or desktop, graphics card if you know it
+      placeholder: Windows 11 24H2, laptop, Intel Iris Xe
+    validations:
+      required: true
+  - type: textarea
+    id: phone-report
+    attributes:
+      label: Phone report
+      description: In the app, tap Send report and paste the text here
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      options:
+        - label: The phone found the PC on Wi-Fi by itself
+        - label: Pairing with the QR code
+        - label: Pairing with the typed code
+        - label: Picture in a call or recording app
+        - label: USB cable
+        - label: Back after locking the phone
+        - label: Background blur or looks
+  - type: input
+    id: apps
+    attributes:
+      label: Apps you tried the camera in
+      placeholder: Zoom, Discord, OBS
+  - type: textarea
+    id: problems
+    attributes:
+      label: What went wrong
+      description: What you did, what you expected, what happened. Attach %APPDATA%\Iruist\iruist.log if you can.
