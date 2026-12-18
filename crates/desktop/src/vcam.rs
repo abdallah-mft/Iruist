@@ -34,6 +34,8 @@ fn candidates() -> Vec<PathBuf> {
             v.push(dir.join("softcam.dll"));
         }
     }
+    // Developer checkout: scripts\build-softcam.ps1 output, then a plain softcam build.
+    v.push(PathBuf::from("target/softcam-iruist/softcam.dll"));
     v.push(PathBuf::from("third_party/softcam/dist/bin/x64/softcam.dll"));
     v.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../third_party/softcam/dist/bin/x64/softcam.dll")));
     v

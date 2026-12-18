@@ -7,7 +7,7 @@ fn main() {
             .set("ProductName", "Iruist")
             .set("FileDescription", "Iruist - phone as webcam")
             .set("CompanyName", "Iruist (open source)")
-            .set("LegalCopyright", "MIT OR Apache-2.0");
+            .set("LegalCopyright", "MIT License");
         if let Err(e) = res.compile() {
             println!("cargo:warning=icon not embedded: {e}");
         }

@@ -1,39 +1,59 @@
 # Iruist
 
-Open-source phone-as-webcam. Your phone streams hardware-encoded H.264 from
-Chrome (no app install); the Windows app exposes it as a system webcam and
-microphone with remote camera controls, 8x digital pan/zoom and live stats.
+Use your Android phone as a webcam and microphone for your Windows PC. Free and open source.
 
-## Quick start (Windows 11)
-1. One time: `scripts\build-vcam.bat`, then `scripts\install-vcam.bat` (admin).
-   This registers the **DirectShow Softcam** virtual camera.
-2. Optional mic: install [VB-Audio Cable](https://vb-audio.com/Cable/) (free).
-   Pick **CABLE Output** as the microphone in Zoom/Discord.
-3. `run.bat`, then allow it through Windows Firewall (Private networks).
-4. On the phone (same Wi-Fi), scan the QR code in the desktop panel and open it in **Chrome**.
-   Accept the self-signed certificate once, then tap **Start camera**.
-5. In Zoom/OBS/Discord/Chrome, select the camera **DirectShow Softcam**.
+Iruist shows up as a normal camera called **Iruist Camera** in Zoom, Teams, Discord, OBS, Chrome and Edge. Connect over Wi-Fi or a USB cable, and control the phone's camera from the PC: lens, zoom, exposure, focus, white balance and more.
 
-USB: put Android platform-tools in `tools/platform-tools/` (or `C:\platform-tools`), enable USB debugging,
-plug the phone in. Iruist runs `adb reverse` and opens Chrome on the phone automatically.
+Website: https://iruist.pages.dev
 
-Options: `run.bat --out 1280x720` changes the virtual camera size (default 1920x1080).
+## Download
+
+Get the latest files from [Releases](https://github.com/abdallah-mft/Iruist/releases):
+
+- `Iruist-Setup-<version>.exe` installs the PC app.
+- `Iruist-<version>-portable.zip` runs from a folder without installing.
+- `Iruist.apk` is the phone app.
+
+## Setup
+
+1. Run the setup on the PC and start Iruist.
+2. Install `Iruist.apk` on the phone and open it.
+3. On Wi-Fi, pick your PC and enter the 6-digit code shown in Iruist under This PC. You do this once per phone.
+4. Or plug the phone in with USB debugging on. The app opens and connects by itself.
+5. In your call or recording app, choose **Iruist Camera**.
+
+For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable/) and pick "CABLE Output" as the microphone in your app.
 
 ## Features
-- Phone: lens switching, flashlight, optical zoom, exposure compensation, AE lock,
-  ISO, shutter, manual focus, white balance (presets + Kelvin), 720p to 4K30 / 1080p60,
-  bitrate slider. Which controls appear depends on what the phone's Chrome exposes.
-- Pan/zoom up to 8x: drag/pinch on the phone, or drag/scroll on the desktop preview.
-  Recenter, saved presets. Mirror, flip, rotate, thirds grid.
-- Every setting syncs live between the phone and the desktop panel.
-- Black-screen battery saver, auto-reconnect, live stats (resolution, fps, bitrate, latency, link).
 
-## Layout
-| Path | What |
-|---|---|
-| `crates/desktop` | `iruist.exe`: HTTPS/WebSocket hub, H.264 decode, ePTZ render, virtual cam + mic. `web/` = phone and desktop UIs |
-| `crates/eptz` | Pan/zoom math, shared with the web UI (`web/controls.js` port) |
-| `crates/proto`, `crates/transport` | Native UDP protocol with NACK recovery (for future native apps) |
-| `third_party/softcam` | MIT DirectShow virtual camera |
+- 720p to 1440p or 4K, up to 60 fps where the phone supports it
+- Hardware video decoding on any GPU, with automatic CPU fallback
+- Wi-Fi or USB, reconnects by itself after sleep or a network change
+- Full camera control from the PC, tap to focus, auto-framing, profiles
+- Floating camera bubble for screen recordings (Ctrl+Alt+B)
+- Pairing code and encrypted, key-pinned connection on Wi-Fi
 
-License: MIT.
+## Requirements
+
+- Windows 10 (1809 or newer) or Windows 11, 64-bit
+- Android 10 or newer
+- Phone and PC on the same network, or a USB cable
+
+The camera works in apps that use DirectShow cameras. It does not appear in the Windows Camera app. Public Wi-Fi often blocks devices from seeing each other; use USB there.
+
+## Build from source
+
+Needs Rust, Visual Studio Build Tools with C++, a JDK 17+ and the Android SDK.
+
+```
+scripts\register-camera.bat   (once: builds and registers the camera, asks for admin)
+build.bat                     (PC app)
+scripts\build-apk.bat         (phone app)
+scripts\package.ps1           (setup, portable zip and APK in dist\)
+```
+
+Put Android platform-tools in `tools\platform-tools\` for USB mode.
+
+## License
+
+MIT. The virtual camera is based on [softcam](https://github.com/tshino/softcam) (MIT).
