@@ -27,5 +27,5 @@ for n in (32, 64):
 res = os.path.join(root, 'android', 'app', 'src', 'main', 'res')
 for dpi, px in {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}.items():
     os.makedirs(os.path.join(res, f'drawable-{dpi}'), exist_ok=True)
-    size(px, pad=0.17).save(os.path.join(res, f'drawable-{dpi}', 'ic_launcher_fg.png'), optimize=True)
+    size(px, pad=0.11).save(os.path.join(res, f'drawable-{dpi}', 'ic_launcher_fg.png'), optimize=True)
 print('logo assets written')

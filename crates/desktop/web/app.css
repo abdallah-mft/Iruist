@@ -135,7 +135,7 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .deskbar { display: flex; align-items: center; gap: 20px; height: 64px; padding: 0 24px; flex: none;
   border-bottom: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 24px/1 var(--hand); }
-.brand img { width: 32px; height: 32px; display: block; }
+.brand img { width: 38px; height: 38px; display: block; }
 .deskbar .spacer { flex: 1; }
 .deskmain { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
 .stage { padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; min-width: 0; overflow-y: auto; }
