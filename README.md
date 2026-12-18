@@ -62,6 +62,13 @@ The PC side is written in Rust: networking, encryption, video decoding, the virt
 
 "Not listed" means the app's own website does not mention it. Other apps change their plans and prices often, so check their sites for current details.
 
+## If the phone cannot find the PC
+
+- Iruist shows a warning on the connect screen when Windows Firewall blocks phones on the current network. Click Allow phones and accept the admin prompt.
+- Phone and PC need the same Wi-Fi. Guest networks and some public networks keep devices apart; use a USB cable there.
+- Turn off VPNs on both, or type the PC's address in the app. Iruist lists it under "Phone can't find this PC?".
+- Some antivirus apps (Avast, AVG) hold new unsigned programs for a scan the first time. Let the scan finish, or allow Iruist in the antivirus.
+
 ## Known limits
 
 - Not code-signed. Signing certificates cost money every year and Iruist is free, so Windows shows an unknown-publisher warning. Choose More info, then Run anyway.
