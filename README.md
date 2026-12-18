@@ -6,6 +6,8 @@ Use your Android phone as a webcam and microphone for your Windows PC. Free and 
 
 Iruist shows up as a normal camera called **Iruist Camera** in Zoom, Teams, Discord, OBS, Chrome and Edge. Connect over Wi-Fi or a USB cable, and control the phone's camera from the PC: lens, zoom, exposure, focus, white balance and more.
 
+Iruist started because I wanted the pro features of paid phone webcam apps (manual camera controls, high resolution, a floating camera for recordings) without a subscription or a watermark. So I built it from scratch and made it free for everyone.
+
 Website: https://iruist.w-meftah.workers.dev
 
 ![The Iruist window with the live camera preview and the control panel](website/img/app-dark.webp)
