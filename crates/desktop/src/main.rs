@@ -4,6 +4,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod firewall;
 mod audio;
 mod gui;
 mod hub;
@@ -43,9 +44,18 @@ fn data_dir() -> PathBuf {
     d
 }
 
+/// Adapters a phone can never reach: virtual machines, containers, WSL. Announcing
+/// their addresses sends phones to a dead end.
+fn virtual_adapter(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    ["vmware", "virtualbox", "vethernet", "hyper-v", "wsl", "docker", "loopback", "bluetooth", "npcap"]
+        .iter()
+        .any(|k| n.contains(k))
+}
+
 fn lan_ips() -> Vec<IpAddr> {
     let mut ips: Vec<IpAddr> = local_ip_address::list_afinet_netifas()
-        .map(|v| v.into_iter().map(|(_, ip)| ip).collect())
+        .map(|v| v.into_iter().filter(|(name, _)| !virtual_adapter(name)).map(|(_, ip)| ip).collect())
         .unwrap_or_default();
     ips.retain(|ip| ip.is_ipv4() && !ip.is_loopback() && !ip.to_string().starts_with("169.254"));
     // Prefer the default-route address first.
@@ -92,7 +102,7 @@ fn load_or_create_cert(ips: &[IpAddr]) -> anyhow::Result<(Vec<u8>, Vec<u8>, Stri
 /// Announce `_iruist._tcp` so the phone app finds this PC without an IP.
 fn advertise(ips: &[IpAddr], fp: &str) -> Option<mdns_sd::ServiceDaemon> {
     let mdns = mdns_sd::ServiceDaemon::new().ok()?;
-    let host = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "iruist-pc".into());
+    let host = hub::pc_name();
     let props = [("name", host.as_str()), ("v", env!("CARGO_PKG_VERSION")), ("tls", "1"), ("fp", fp)];
     let info = mdns_sd::ServiceInfo::new(
         "_iruist._tcp.local.",
@@ -211,8 +221,17 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
         let hub = hub.clone();
         tokio::spawn(async move {
             let mut t = tokio::time::interval(std::time::Duration::from_secs(5));
+            let mut n = 0u32;
             loop {
                 t.tick().await;
+                // The network type changes when the PC joins another Wi-Fi.
+                if n % 3 == 0 {
+                    let before = firewall::last();
+                    if tokio::task::spawn_blocking(firewall::refresh).await.is_ok_and(|now| now != before) {
+                        hub.send_info();
+                    }
+                }
+                n += 1;
                 let ips = tokio::task::spawn_blocking(lan_ips).await.unwrap_or_default();
                 if !ips.is_empty() {
                     hub.set_ips(ips);

@@ -203,5 +203,12 @@
  "Close settings": "Tutup pengaturan",
  "Far": "Jauh",
  "Theme": "Tema",
- "Delete {0}": "Hapus {0}"
+ "Delete {0}": "Hapus {0}",
+ "Windows Firewall blocks phones on this network.": "Windows Firewall memblokir ponsel di jaringan ini.",
+ "Allow phones": "Izinkan ponsel",
+ "Phone can't find this PC?": "Ponsel tidak menemukan PC ini?",
+ "Use the same Wi-Fi on both, not a guest network": "Gunakan Wi-Fi yang sama di keduanya, bukan jaringan tamu",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Di aplikasi, ketik alamat PC ini: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Matikan VPN di ponsel dan PC",
+ "Or plug in a USB cable with USB debugging on": "Atau colokkan kabel USB dengan USB debugging aktif"
 }

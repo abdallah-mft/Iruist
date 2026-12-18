@@ -210,5 +210,12 @@
  "Close settings": "설정 닫기",
  "Far": "멀리",
  "Theme": "테마",
- "Delete {0}": "{0} 삭제"
+ "Delete {0}": "{0} 삭제",
+ "Windows Firewall blocks phones on this network.": "Windows 방화벽이 이 네트워크에서 휴대폰을 차단하고 있습니다.",
+ "Allow phones": "휴대폰 허용",
+ "Phone can't find this PC?": "휴대폰이 이 PC를 찾지 못하나요?",
+ "Use the same Wi-Fi on both, not a guest network": "둘 다 같은 Wi-Fi를 사용하세요. 게스트 네트워크는 안 됩니다",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "앱에 이 PC의 주소를 입력하세요: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "휴대폰과 PC의 VPN을 끄세요",
+ "Or plug in a USB cable with USB debugging on": "또는 USB 디버깅을 켜고 USB 케이블을 연결하세요"
 }

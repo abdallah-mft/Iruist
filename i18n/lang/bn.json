@@ -210,5 +210,12 @@
  "Close settings": "সেটিং বন্ধ করুন",
  "Far": "দূরে",
  "Theme": "থিম",
- "Delete {0}": "{0} মুছুন"
+ "Delete {0}": "{0} মুছুন",
+ "Windows Firewall blocks phones on this network.": "Windows ফায়ারওয়াল এই নেটওয়ার্কে ফোন আটকে দিচ্ছে।",
+ "Allow phones": "ফোনকে অনুমতি দিন",
+ "Phone can't find this PC?": "ফোন এই পিসি খুঁজে পাচ্ছে না?",
+ "Use the same Wi-Fi on both, not a guest network": "দুটিতেই একই Wi-Fi ব্যবহার করুন, গেস্ট নেটওয়ার্ক নয়",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "অ্যাপে এই পিসির ঠিকানা লিখুন: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "ফোন ও পিসিতে VPN বন্ধ করুন",
+ "Or plug in a USB cable with USB debugging on": "অথবা USB ডিবাগিং চালু রেখে USB কেবল লাগান"
 }

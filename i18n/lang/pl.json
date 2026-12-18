@@ -205,5 +205,12 @@
  "Close settings": "Zamknij ustawienia",
  "Far": "Daleko",
  "Theme": "Motyw",
- "Delete {0}": "Usuń {0}"
+ "Delete {0}": "Usuń {0}",
+ "Windows Firewall blocks phones on this network.": "Zapora Windows blokuje telefony w tej sieci.",
+ "Allow phones": "Zezwól telefonom",
+ "Phone can't find this PC?": "Telefon nie widzi tego komputera?",
+ "Use the same Wi-Fi on both, not a guest network": "Używaj tej samej sieci Wi-Fi na obu, nie sieci dla gości",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "W aplikacji wpisz adres tego komputera: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Wyłącz VPN na telefonie i komputerze",
+ "Or plug in a USB cable with USB debugging on": "Albo podłącz kabel USB z włączonym debugowaniem USB"
 }

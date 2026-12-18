@@ -78,6 +78,7 @@ function onText(m) {
       panel.setOutputs(m.v.outputs);
       panel.setPair(m.v.pair);
       $('#camsetup').hidden = m.v.camReady !== false;
+      setNet(m.v);
       setUpdate(m.v.update);
       panel.setVersion(m.v.version, m.v.updateCheck, m.v.update);
       $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
@@ -86,6 +87,17 @@ function onText(m) {
       break;
   }
 }
+
+// Why a phone may not see this PC: the firewall check, and the addresses to type by hand.
+function setNet(v) {
+  $('#fwwarn').hidden = !(v.firewall && v.firewall.blocked);
+  $('#ips').textContent = (v.ips || []).join(', ') || '—';
+}
+$('#fwfix').onclick = () => {
+  try { window.ipc.postMessage('fwfix'); } catch {}
+  // Windows asks for admin first; look again once that is likely done.
+  for (const ms of [3000, 8000, 15000, 30000]) setTimeout(() => fetch('/info').then((r) => r.json()).then(setNet).catch(() => {}), ms);
+};
 
 // Newer release on GitHub: one button that downloads, verifies and installs it.
 function setUpdate(u) {

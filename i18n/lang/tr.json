@@ -207,5 +207,12 @@
  "Close settings": "Ayarları kapat",
  "Far": "Uzak",
  "Theme": "Tema",
- "Delete {0}": "{0} öğesini sil"
+ "Delete {0}": "{0} öğesini sil",
+ "Windows Firewall blocks phones on this network.": "Windows Güvenlik Duvarı bu ağda telefonları engelliyor.",
+ "Allow phones": "Telefonlara izin ver",
+ "Phone can't find this PC?": "Telefon bu bilgisayarı bulamıyor mu?",
+ "Use the same Wi-Fi on both, not a guest network": "İkisinde de aynı Wi-Fi'yi kullanın, misafir ağı değil",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Uygulamada bu bilgisayarın adresini yazın: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Telefonda ve bilgisayarda VPN'i kapatın",
+ "Or plug in a USB cable with USB debugging on": "Ya da USB hata ayıklama açıkken USB kablosu takın"
 }

@@ -210,5 +210,12 @@
  "Close settings": "設定を閉じる",
  "Far": "遠く",
  "Theme": "テーマ",
- "Delete {0}": "{0} を削除"
+ "Delete {0}": "{0} を削除",
+ "Windows Firewall blocks phones on this network.": "Windows ファイアウォールがこのネットワークでスマホをブロックしています。",
+ "Allow phones": "スマホを許可",
+ "Phone can't find this PC?": "スマホがこの PC を見つけられない？",
+ "Use the same Wi-Fi on both, not a guest network": "両方で同じ Wi-Fi を使い、ゲストネットワークは避けてください",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "アプリでこの PC のアドレスを入力: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "スマホと PC の VPN をオフにする",
+ "Or plug in a USB cable with USB debugging on": "または USB デバッグをオンにして USB ケーブルでつなぐ"
 }

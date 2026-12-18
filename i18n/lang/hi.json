@@ -210,5 +210,12 @@
  "Close settings": "सेटिंग बंद करें",
  "Far": "दूर",
  "Theme": "थीम",
- "Delete {0}": "{0} हटाएँ"
+ "Delete {0}": "{0} हटाएँ",
+ "Windows Firewall blocks phones on this network.": "Windows फ़ायरवॉल इस नेटवर्क पर फ़ोन को रोक रहा है।",
+ "Allow phones": "फ़ोन को अनुमति दें",
+ "Phone can't find this PC?": "फ़ोन इस पीसी को नहीं ढूँढ पा रहा?",
+ "Use the same Wi-Fi on both, not a guest network": "दोनों पर एक ही Wi-Fi रखें, गेस्ट नेटवर्क नहीं",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "ऐप में इस पीसी का पता लिखें: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "फ़ोन और पीसी पर VPN बंद करें",
+ "Or plug in a USB cable with USB debugging on": "या USB डीबगिंग चालू करके USB केबल लगाएँ"
 }

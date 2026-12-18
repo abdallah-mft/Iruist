@@ -210,5 +210,12 @@
  "Close settings": "关闭设置",
  "Far": "远",
  "Theme": "主题",
- "Delete {0}": "删除 {0}"
+ "Delete {0}": "删除 {0}",
+ "Windows Firewall blocks phones on this network.": "Windows 防火墙在此网络上阻止了手机。",
+ "Allow phones": "允许手机",
+ "Phone can't find this PC?": "手机找不到这台电脑？",
+ "Use the same Wi-Fi on both, not a guest network": "两台设备使用同一个 Wi-Fi，不要用访客网络",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "在应用中输入这台电脑的地址：<b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "关闭手机和电脑上的 VPN",
+ "Or plug in a USB cable with USB debugging on": "或者开启 USB 调试后插上 USB 线"
 }

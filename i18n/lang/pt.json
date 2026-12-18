@@ -209,5 +209,12 @@
  "Close settings": "Fechar ajustes",
  "Far": "Longe",
  "Theme": "Tema",
- "Delete {0}": "Excluir {0}"
+ "Delete {0}": "Excluir {0}",
+ "Windows Firewall blocks phones on this network.": "O Firewall do Windows bloqueia celulares nesta rede.",
+ "Allow phones": "Permitir celulares",
+ "Phone can't find this PC?": "O celular não encontra este PC?",
+ "Use the same Wi-Fi on both, not a guest network": "Use o mesmo Wi-Fi nos dois, não uma rede de convidados",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "No app, digite o endereço deste PC: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Desligue a VPN no celular e no PC",
+ "Or plug in a USB cable with USB debugging on": "Ou conecte um cabo USB com a depuração USB ativada"
 }

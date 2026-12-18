@@ -210,5 +210,12 @@
  "Close settings": "بستن تنظیمات",
  "Far": "دور",
  "Theme": "پوسته",
- "Delete {0}": "حذف {0}"
+ "Delete {0}": "حذف {0}",
+ "Windows Firewall blocks phones on this network.": "فایروال Windows گوشی‌ها را در این شبکه مسدود می‌کند.",
+ "Allow phones": "اجازه به گوشی‌ها",
+ "Phone can't find this PC?": "گوشی این رایانه را پیدا نمی‌کند؟",
+ "Use the same Wi-Fi on both, not a guest network": "روی هر دو از همان Wi-Fi استفاده کنید، نه شبکه‌ی مهمان",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "در برنامه، نشانی این رایانه را بنویسید: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "VPN را روی گوشی و رایانه خاموش کنید",
+ "Or plug in a USB cable with USB debugging on": "یا کابل USB را با اشکال‌زدایی USB روشن وصل کنید"
 }

@@ -209,5 +209,12 @@
  "Close settings": "Đóng cài đặt",
  "Far": "Xa",
  "Theme": "Giao diện",
- "Delete {0}": "Xóa {0}"
+ "Delete {0}": "Xóa {0}",
+ "Windows Firewall blocks phones on this network.": "Tường lửa Windows đang chặn điện thoại trên mạng này.",
+ "Allow phones": "Cho phép điện thoại",
+ "Phone can't find this PC?": "Điện thoại không tìm thấy PC này?",
+ "Use the same Wi-Fi on both, not a guest network": "Dùng cùng một Wi-Fi trên cả hai, không dùng mạng khách",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Trong ứng dụng, nhập địa chỉ của PC này: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Tắt VPN trên điện thoại và PC",
+ "Or plug in a USB cable with USB debugging on": "Hoặc cắm cáp USB và bật gỡ lỗi USB"
 }

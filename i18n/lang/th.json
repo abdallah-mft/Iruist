@@ -210,5 +210,12 @@
  "Close settings": "ปิดการตั้งค่า",
  "Far": "ไกล",
  "Theme": "ธีม",
- "Delete {0}": "ลบ {0}"
+ "Delete {0}": "ลบ {0}",
+ "Windows Firewall blocks phones on this network.": "ไฟร์วอลล์ของ Windows บล็อกโทรศัพท์ในเครือข่ายนี้",
+ "Allow phones": "อนุญาตโทรศัพท์",
+ "Phone can't find this PC?": "โทรศัพท์หาพีซีเครื่องนี้ไม่เจอ?",
+ "Use the same Wi-Fi on both, not a guest network": "ใช้ Wi-Fi เดียวกันทั้งสองเครื่อง ไม่ใช่เครือข่ายแขก",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "ในแอป พิมพ์ที่อยู่ของพีซีนี้: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "ปิด VPN ในโทรศัพท์และพีซี",
+ "Or plug in a USB cable with USB debugging on": "หรือเสียบสาย USB โดยเปิดการแก้ไขข้อบกพร่อง USB"
 }

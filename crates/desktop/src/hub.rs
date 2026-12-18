@@ -432,7 +432,7 @@ impl Hub {
 
     pub fn pair_link(&self) -> String {
         let ips: Vec<String> = self.ips.lock().unwrap().iter().map(|ip| ip.to_string()).collect();
-        let name = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "PC".into());
+        let name = pc_name();
         format!(
             "iruist://pair?n={}&h={}&p={}&fp={}&c={}",
             crate::report::encode(&name),
@@ -444,12 +444,15 @@ impl Hub {
     }
 
     fn info(&self) -> Value {
+        let fw = crate::firewall::last();
         json!({
             "out": [self.out.0, self.out.1],
             "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
             "outputs": audio::find_device_names(),
             "vcam": self.shared.stats.lock().unwrap().vcam,
             "camReady": crate::vcam::camera_registered(),
+            "firewall": { "blocked": fw.blocked, "public": fw.public },
+            "ips": self.ips.lock().unwrap().iter().map(|ip| ip.to_string()).collect::<Vec<_>>(),
             "version": env!("CARGO_PKG_VERSION"),
             "update": crate::update::info(),
             "updateCheck": crate::update::last_check(),
@@ -636,10 +639,23 @@ async fn bubble_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: Header
 }
 
 /// Plain-WebSocket endpoint for the native phone app (LAN + USB tunnel).
+/// The name phones show and pair under: the same in mDNS, the QR code and /who.
+pub fn pc_name() -> String {
+    hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "iruist-pc".into())
+}
+
 pub fn phone_router(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/ws", get(ws_handler))
         .route("/hello", get(|| async { concat!("iruist ", env!("CARGO_PKG_VERSION")) }))
+        // What mDNS would have said, for phones that found this PC by scanning the network
+        // because the router drops multicast. The key fingerprint is public, as in mDNS.
+        .route(
+            "/who",
+            get(|State(hub): State<Arc<Hub>>| async move {
+                axum::Json(json!({ "name": pc_name(), "v": env!("CARGO_PKG_VERSION"), "fp": *hub.fp.lock().unwrap() }))
+            }),
+        )
         .layer(axum::middleware::map_response(security_headers))
         .with_state(hub)
 }

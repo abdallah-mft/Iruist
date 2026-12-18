@@ -53,6 +53,19 @@
               <li><span>Open it. It finds this PC by itself</span></li>
               <li id="pairline"><span data-i18n-html>On Wi-Fi, scan this QR code from the app once, or type <b id="paircode" class="paircode"></b></span></li>
             </ol>
+            <div class="fwwarn" id="fwwarn" hidden>
+              <p>Windows Firewall blocks phones on this network.</p>
+              <button class="btn primary" id="fwfix" type="button">Allow phones</button>
+            </div>
+            <details class="nethelp">
+              <summary>Phone can't find this PC?</summary>
+              <ul>
+                <li>Use the same Wi-Fi on both, not a guest network</li>
+                <li><span data-i18n-html>In the app, type this PC's address: <b id="ips" class="mono"></b></span></li>
+                <li>Turn off VPN on the phone and the PC</li>
+                <li>Or plug in a USB cable with USB debugging on</li>
+              </ul>
+            </details>
           </div>
           <div class="qr" id="qrbox"><img id="qr" alt="Pairing QR code for the Iruist phone app" src="/qr.svg"><small>Scan with the Iruist app</small></div>
         </div>

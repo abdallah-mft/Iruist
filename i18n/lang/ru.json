@@ -210,5 +210,12 @@
  "Close settings": "Закрыть настройки",
  "Far": "Далеко",
  "Theme": "Тема",
- "Delete {0}": "Удалить {0}"
+ "Delete {0}": "Удалить {0}",
+ "Windows Firewall blocks phones on this network.": "Брандмауэр Windows блокирует телефоны в этой сети.",
+ "Allow phones": "Разрешить телефоны",
+ "Phone can't find this PC?": "Телефон не находит этот ПК?",
+ "Use the same Wi-Fi on both, not a guest network": "Используйте одну сеть Wi-Fi на обоих, не гостевую",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "В приложении введите адрес этого ПК: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "Отключите VPN на телефоне и ПК",
+ "Or plug in a USB cable with USB debugging on": "Или подключите USB-кабель с включённой отладкой по USB"
 }

@@ -1,6 +1,6 @@
 ; Iruist setup (Inno Setup 6). Built by scripts\package.ps1, which stages the files in dist\Iruist.
 ; One setup .exe: app, Iruist Camera (registered here), adb for USB, the phone APK,
-; Microsoft Edge WebView2 when Windows lacks it, and a firewall rule for private networks.
+; Microsoft Edge WebView2 when Windows lacks it, and a firewall rule.
 
 #define AppVersion GetEnv("IRUIST_VERSION")
 #if AppVersion == ""
@@ -51,8 +51,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2..."; Check: NeedsWebView2; Flags: waituntilterminated
 Filename: "{app}\softcam_installer.exe"; Parameters: "register ""{app}\softcam.dll"""; StatusMsg: "Registering the Iruist Camera..."; Flags: waituntilterminated
 ; Phones reach the PC on private networks. Public networks stay closed unless the user allows it.
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Iruist"""; Flags: runhidden waituntilterminated
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Iruist"" dir=in action=allow program=""{app}\iruist.exe"" profile=private,domain"; Flags: runhidden waituntilterminated
+; Every rule for the exe goes first, including block rules the Windows prompt makes when
+; only one network type is ticked (a block rule beats any allow). Then one allow rule for
+; all network types: Windows calls most home Wi-Fi "Public". Only the paired TLS port is
+; reachable from the network.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=all program=""{app}\iruist.exe"""; Flags: runhidden waituntilterminated
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Iruist"" dir=in action=allow program=""{app}\iruist.exe"" profile=any"; Flags: runhidden waituntilterminated
 Filename: "{app}\iruist.exe"; Description: "Start Iruist"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; In-app updates install silently: start the new version straight away.
 Filename: "{app}\iruist.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent
@@ -60,7 +64,7 @@ Filename: "{app}\iruist.exe"; Flags: nowait runasoriginaluser; Check: WizardSile
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im iruist.exe"; Flags: runhidden; RunOnceId: "StopApp"
 Filename: "{app}\softcam_installer.exe"; Parameters: "unregister ""{app}\softcam.dll"""; Flags: waituntilterminated; RunOnceId: "UnregisterCamera"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Iruist"""; Flags: runhidden; RunOnceId: "Firewall"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=all program=""{app}\iruist.exe"""; Flags: runhidden; RunOnceId: "Firewall"
 
 [Code]
 const WebView2Key = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';

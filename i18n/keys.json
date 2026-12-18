@@ -210,5 +210,12 @@
 "Close settings",
 "Far",
 "Theme",
-"Delete {0}"
+"Delete {0}",
+"Windows Firewall blocks phones on this network.",
+"Allow phones",
+"Phone can't find this PC?",
+"Use the same Wi-Fi on both, not a guest network",
+"In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>",
+"Turn off VPN on the phone and the PC",
+"Or plug in a USB cable with USB debugging on"
 ]

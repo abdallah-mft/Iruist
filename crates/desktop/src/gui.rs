@@ -479,6 +479,9 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 tell_autostart(&webview);
             }
             Event::UserEvent(UserEvent::Desk(m)) if m == "camsetup" => crate::vcam::setup_camera(),
+            Event::UserEvent(UserEvent::Desk(m)) if m == "fwfix" => {
+                std::thread::spawn(crate::firewall::fix);
+            }
             Event::UserEvent(UserEvent::Desk(m)) if m == "report" => {
                 std::thread::spawn(crate::report::open);
             }

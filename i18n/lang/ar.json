@@ -210,5 +210,12 @@
  "Close settings": "إغلاق الإعدادات",
  "Far": "بعيد",
  "Theme": "السمة",
- "Delete {0}": "حذف {0}"
+ "Delete {0}": "حذف {0}",
+ "Windows Firewall blocks phones on this network.": "جدار حماية Windows يحجب الهواتف على هذه الشبكة.",
+ "Allow phones": "السماح للهواتف",
+ "Phone can't find this PC?": "الهاتف لا يجد هذا الحاسوب؟",
+ "Use the same Wi-Fi on both, not a guest network": "استخدم شبكة Wi-Fi نفسها على الجهازين، وليس شبكة ضيوف",
+ "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "في التطبيق، اكتب عنوان هذا الحاسوب: <b id=\"ips\" class=\"mono\"></b>",
+ "Turn off VPN on the phone and the PC": "أوقف VPN على الهاتف والحاسوب",
+ "Or plug in a USB cable with USB debugging on": "أو صِل كابل USB مع تفعيل تصحيح USB"
 }
