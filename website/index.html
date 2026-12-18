@@ -77,6 +77,21 @@
     </figure>
   </section>
 
+  <section class="wrap block" id="native">
+    <h2>Native, written in <span class="mark">Rust</span></h2>
+    <div class="split">
+      <p>The PC side is written in Rust: networking, encryption, video decoding, the virtual camera feed and the microphone. Video is decoded on your graphics card through Windows Media Foundation, so the processor stays free for your call or your game. The phone app is native Kotlin, using the phone's own hardware video encoder.</p>
+      <table class="perf">
+        <tbody>
+          <tr><th scope="row">Iruist core, waiting</th><td>about 40 MB of memory, under 1% CPU</td></tr>
+          <tr><th scope="row">Video decoding</th><td>on the graphics card, falls back to the processor</td></tr>
+          <tr><th scope="row">No extras</th><td>no Electron, no .NET or Java, no Windows service</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted small">Measured on a Ryzen 5 5600H laptop. The control window uses Microsoft Edge WebView2, which needs more memory while the window is open.</p>
+  </section>
+
   <section class="wrap block split align-center">
     <figure class="bubble"><img src="img/bubble-dark.webp" alt="The round camera bubble floating over the desktop" width="600" height="600" loading="lazy"></figure>
     <div>

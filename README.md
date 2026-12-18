@@ -37,6 +37,14 @@ For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable
 - Floating camera bubble for screen recordings (Ctrl+Alt+B)
 - Pairing code and encrypted, key-pinned connection on Wi-Fi
 
+## Native and light
+
+The PC side is written in Rust: networking, encryption, video decoding, the virtual camera feed and the microphone. Video is decoded on the graphics card through Windows Media Foundation, with a fallback to the processor. The phone app is native Kotlin and uses the phone's hardware video encoder.
+
+- Iruist core while waiting: about 40 MB of memory and under 1% CPU (Ryzen 5 5600H)
+- No Electron, no .NET or Java, no Windows service
+- The control window uses Microsoft Edge WebView2, which needs more memory while it is open
+
 ## Compared with paid apps
 
 | | Iruist | Camo Studio | DroidCam | iVCam | Iriun |
