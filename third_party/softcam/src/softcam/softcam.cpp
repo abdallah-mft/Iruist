@@ -7,16 +7,17 @@
 #include <softcamcore/SenderAPI.h>
 
 
-// {AEF3B972-5FA5-4647-9571-358EB472BC9E}
+// Iruist's own class id and name, so it never clashes with another softcam-based app.
+// {BB1618B3-9035-478B-BDC3-24F78C7D970E}
 DEFINE_GUID(CLSID_DShowSoftcam,
-0xaef3b972, 0x5fa5, 0x4647, 0x95, 0x71, 0x35, 0x8e, 0xb4, 0x72, 0xbc, 0x9e);
+0xbb1618b3, 0x9035, 0x478b, 0xbd, 0xc3, 0x24, 0xf7, 0x8c, 0x7d, 0x97, 0x0e);
 
 
 namespace {
 
 // Setup data
 
-const wchar_t FILTER_NAME[] = L"DirectShow Softcam";
+const wchar_t FILTER_NAME[] = L"Iruist Camera";
 const GUID &FILTER_CLASSID = CLSID_DShowSoftcam;
 
 const AMOVIESETUP_MEDIATYPE s_pin_types[] =

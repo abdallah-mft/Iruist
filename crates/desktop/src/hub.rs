@@ -392,6 +392,7 @@ impl Hub {
             "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
             "outputs": audio::find_device_names(),
             "vcam": self.shared.stats.lock().unwrap().vcam,
+            "camReady": crate::vcam::camera_registered(),
             "pair": {
                 "code": self.pairing.code(),
                 "required": self.pairing.required(),

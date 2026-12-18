@@ -508,6 +508,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 set_autostart(m == "autostart:on");
                 tell_autostart(&webview);
             }
+            Event::UserEvent(UserEvent::Desk(m)) if m == "camsetup" => crate::vcam::setup_camera(),
             Event::UserEvent(UserEvent::Desk(m)) if m == "logs" => {
                 // Explorer with the log selected, ready to attach to a bug report.
                 let log = crate::data_dir().join("iruist.log");

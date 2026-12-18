@@ -44,6 +44,12 @@ attachGestures(canvas, () => state, (vp) => send(vp));
 $('#recenter').append(icon('crosshair'), 'Recenter');
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
 $('#bubble').append(icon('pip'), 'Bubble');
+$('#camsetup').append(icon('lens'), 'Set up camera');
+$('#camsetup').onclick = () => {
+  try { window.ipc.postMessage('camsetup'); } catch {}
+  // The admin prompt runs outside the page: look again a few times.
+  for (const t of [4000, 10000, 20000]) setTimeout(() => fetch('/info').then((r) => r.json()).then((v) => ($('#camsetup').hidden = v.camReady !== false)).catch(() => {}), t);
+};
 $('#bye').append(icon('x'), 'Disconnect');
 $('#bye').onclick = () => conn.send({ t: 'bye' });
 $('#bubble').onclick = () => { try { window.ipc.postMessage('bubble'); } catch { open('/bubble', 'bubble', 'width=280,height=280'); } };
@@ -69,6 +75,7 @@ function onText(m) {
       $('#qr').src = '/qr.svg?' + Date.now();
       panel.setOutputs(m.v.outputs);
       panel.setPair(m.v.pair);
+      $('#camsetup').hidden = m.v.camReady !== false;
       $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
       $('#pairline').hidden = !(m.v.pair && m.v.pair.required);
       break;

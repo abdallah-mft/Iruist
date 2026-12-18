@@ -92,3 +92,42 @@ impl Drop for VirtualCamera {
         }
     }
 }
+
+/// Class ids of the virtual camera filter: Iruist's own build, then plain softcam
+/// (developer checkouts register that one).
+const CLSIDS: [&str; 2] = ["{BB1618B3-9035-478B-BDC3-24F78C7D970E}", "{AEF3B972-5FA5-4647-9571-358EB472BC9E}"];
+
+/// Is the virtual camera registered with Windows (so apps can list it)?
+pub fn camera_registered() -> bool {
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CLASSES_ROOT, RRF_RT_REG_SZ};
+    use windows::core::HSTRING;
+    CLSIDS.iter().any(|id| {
+        let key = HSTRING::from(format!("CLSID\\{id}\\InprocServer32"));
+        let mut buf = [0u16; 520];
+        let mut len = (buf.len() * 2) as u32;
+        let ok = unsafe {
+            RegGetValueW(HKEY_CLASSES_ROOT, &key, None, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len))
+        }
+        .is_ok();
+        ok && {
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(0);
+            std::path::Path::new(&String::from_utf16_lossy(&buf[..n])).exists()
+        }
+    })
+}
+
+/// Register the virtual camera that sits next to the exe (one admin prompt).
+pub fn setup_camera() {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+    use windows::core::{HSTRING, w};
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())) else { return };
+    let (tool, dll) = (dir.join("softcam_installer.exe"), dir.join("softcam.dll"));
+    if !tool.exists() || !dll.exists() {
+        tracing::warn!("camera setup: softcam_installer.exe or softcam.dll missing next to the exe");
+        return;
+    }
+    let args = HSTRING::from(format!("register \"{}\"", dll.display()));
+    let r = unsafe { ShellExecuteW(None, w!("runas"), &HSTRING::from(tool.as_os_str()), &args, &HSTRING::from(dir.as_os_str()), SW_HIDE) };
+    tracing::info!("camera setup started ({})", r.0 as isize);
+}

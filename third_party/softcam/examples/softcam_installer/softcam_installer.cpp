@@ -6,7 +6,7 @@
 
 void Message(const std::string& message)
 {
-    MessageBoxA(NULL, message.c_str(), "Softcam Installer", MB_OK);
+    MessageBoxA(NULL, message.c_str(), "Iruist Camera", MB_OK | MB_ICONWARNING);
 }
 
 
@@ -73,7 +73,7 @@ int WINAPI WinMain(
             return 1;
         }
 
-        Message("softcam.dll has been successfully registered to the system");
+        // Iruist: success is silent (the setup wizard and the app report it).
         return 0;
     }
     else if (cmd == "unregister")
@@ -88,8 +88,6 @@ int WINAPI WinMain(
             Message("Error: registration failed (" + ToHex(hr) + ")");
             return 1;
         }
-
-        Message("softcam.dll has been successfully unregistered from the system");
         return 0;
     }
     else

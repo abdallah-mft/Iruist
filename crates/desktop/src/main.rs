@@ -27,7 +27,15 @@ pub const APP_PORT: u16 = 47822;
 pub const APP_TLS_PORT: u16 = 47824;
 
 fn data_dir() -> PathBuf {
-    let d = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("Iruist");
+    // Portable copy: a portable.txt next to the exe keeps settings in .\data instead of AppData.
+    let portable = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.to_path_buf()))
+        .filter(|d| d.join("portable.txt").exists());
+    let d = match portable {
+        Some(dir) => dir.join("data"),
+        None => dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("Iruist"),
+    };
     let _ = std::fs::create_dir_all(&d);
     d
 }
