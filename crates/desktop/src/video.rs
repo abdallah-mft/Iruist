@@ -37,6 +37,8 @@ pub struct Shared {
     pub queued: std::sync::atomic::AtomicUsize,
     /// An app is reading the virtual camera. When none is, decoding and rendering stop (CPU idle).
     pub vcam_active: std::sync::atomic::AtomicBool,
+    /// Look and background effects for the virtual camera.
+    pub effects: Mutex<crate::effects::Settings>,
 }
 
 /// A decoded picture copied out of the decoder, handed to the render thread.
@@ -183,6 +185,7 @@ fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
     let mut render_ewma = 0.0f32;
     let mut last_check = Instant::now() - std::time::Duration::from_secs(1);
     let mut card: Option<Vec<u8>> = None;
+    let mut fx = crate::effects::Effects::new();
     let (m, cv) = &*slot;
     loop {
         let planes = {
@@ -232,6 +235,8 @@ fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
         last_render = now;
         let src = Yuv { w: p.w, h: p.h, y: &p.y, u: &p.u, v: &p.v, sy: p.sy, suv: p.suv };
         render_bgr(&src, view, &mut out, out_w as usize, out_h as usize);
+        let settings = shared.effects.lock().unwrap().clone();
+        fx.apply(&settings, &mut out, out_w as usize, out_h as usize);
         if let Some(v) = &vcam {
             v.send(&out);
         }

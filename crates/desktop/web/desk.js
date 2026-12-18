@@ -1,4 +1,4 @@
-import { viewToFrame, drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo } from '/controls.js';
+import { viewToFrame, drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo, lookFilter } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
@@ -12,7 +12,7 @@ const conn = connect('desk', { onText, onBin: (b) => video.push(b), onOpen: () =
 let restatePause = null;
 const video = createVideo(conn, () => kick());
 restatePause = pauseWhenHidden(conn, video);
-const panel = buildPanel($('#panel'), send, { role: 'desk', raw: (m) => conn.send(m) });
+const panel = buildPanel($('#panel'), send, { role: 'desk', raw: (m) => conn.send(m), rawBin: (b) => conn.sendBin(b) });
 window.__iruistAutostart = (on) => panel.setAutostart(on);
 try { window.ipc.postMessage('ready'); } catch {}
 attachGestures(canvas, () => state, (vp) => send(vp));
@@ -131,12 +131,14 @@ function draw(now) {
   const frame = video.frame;
   const stale = phone.on && !(frame && now - video.lastAt < 2000);
   // Redraw only for a new frame, a moving view, a resize or a setting change.
-  const key = `${state.rot}|${state.mirror}|${state.flip}|${state.grid}|${stale}|${phone.on}`;
+  const key = `${state.rot}|${state.mirror}|${state.flip}|${state.grid}|${state.look}|${stale}|${phone.on}`;
   if (!moving && frame === lastFrame && key === lastKey && W === lastW && H === lastH) return false;
   lastFrame = frame; lastKey = key; lastW = W; lastH = H;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   shownVp = easeVp(shownVp, target, dt);
+  ctx.filter = lookFilter(state.look);
   drawView(ctx, frame, frame && frame.displayWidth, frame && frame.displayHeight, shownVp, orientationOf(state), W, H, state.grid);
+  ctx.filter = 'none';
   $('#idle').hidden = !stale;
   $('#zoomtag').textContent = shownVp.ez.toFixed(1) + 'x';
   const crop = $('#crop').style, s = 1 / shownVp.ez;

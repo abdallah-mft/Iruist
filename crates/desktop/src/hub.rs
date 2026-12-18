@@ -101,7 +101,8 @@ fn default_state() -> Map<String, Value> {
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,
         "fpsLock": true, "autoframe": false, "abr": true,
         "flicker": "auto", "ois": true, "eis": false, "nr": "fast", "sharp": "fast",
-        "mic": true, "noise": true, "stealth": false, "presets": [], "profiles": [], "micOut": ""
+        "mic": true, "noise": true, "stealth": false, "presets": [], "profiles": [], "micOut": "",
+        "look": "none", "bg": "off", "bgImage": false
     });
     match v {
         Value::Object(m) => m,
@@ -117,6 +118,10 @@ impl Hub {
             want_keyframe: Default::default(),
             queued: Default::default(),
             vcam_active: Default::default(),
+            effects: Mutex::new(crate::effects::Settings {
+                image: std::fs::read(data_dir.join("background.bin")).ok().and_then(|b| crate::effects::Picture::from_bytes(&b)).map(Arc::new),
+                ..Default::default()
+            }),
         });
         let (video_tx, video_rx) = std::sync::mpsc::channel();
         {
@@ -127,13 +132,14 @@ impl Hub {
                 .expect("spawn decode thread");
         }
         let mut state = default_state();
-        for key in ["presets", "profiles", "micOut"] {
+        for key in ["presets", "profiles", "micOut", "look", "bg"] {
             if let Ok(s) = std::fs::read_to_string(data_dir.join(format!("{key}.json"))) {
                 if let Ok(v) = serde_json::from_str::<Value>(&s) {
                     state.insert(key.into(), v);
                 }
             }
         }
+        state.insert("bgImage".into(), json!(shared.effects.lock().unwrap().image.is_some()));
         let (desks, _) = broadcast::channel(512);
         let pairing = crate::pair::Pairing::load(data_dir.join("paired.json"));
         let hub = Arc::new(Self {
@@ -253,12 +259,17 @@ impl Hub {
             },
         };
         *self.shared.view.lock().unwrap() = view;
+        let s = |k: &str| st.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+        let mut fx = self.shared.effects.lock().unwrap();
+        fx.look = crate::effects::Look::parse(&s("look"));
+        fx.bg = crate::effects::Background::parse(&s("bg"));
     }
 
     fn apply_set(&self, v: Map<String, Value>) {
         let presets_changed = v.contains_key("presets");
         let profiles_changed = v.contains_key("profiles");
         let mic_out_changed = v.contains_key("micOut");
+        let v_keys: Vec<String> = v.keys().cloned().collect();
         if v.keys().any(|k| CAMERA_KEYS.contains(&k.as_str())) {
             self.settings_dirty.store(true, Ordering::Relaxed);
         }
@@ -284,6 +295,13 @@ impl Hub {
             if mic_out_changed {
                 if let Some(p) = st.get("micOut") {
                     let _ = std::fs::write(self.data_dir.join("micOut.json"), p.to_string());
+                }
+            }
+            for key in ["look", "bg"] {
+                if v_keys.iter().any(|k| k == key) {
+                    if let Some(p) = st.get(key) {
+                        let _ = std::fs::write(self.data_dir.join(format!("{key}.json")), p.to_string());
+                    }
                 }
             }
             if profiles_changed {
@@ -386,6 +404,32 @@ impl Hub {
 
     /// Link for the phone app's Scan button and the phone camera: where this PC is, its TLS key
     /// (so the phone pins the right PC from the first contact) and the one-time pairing code.
+    /// A new background picture from the panel (empty: remove it).
+    fn set_background(&self, b: &[u8]) {
+        let path = self.data_dir.join("background.bin");
+        let pic = crate::effects::Picture::from_bytes(b).map(Arc::new);
+        match &pic {
+            Some(p) => {
+                let _ = std::fs::write(&path, p.to_bytes());
+            }
+            None => {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        let has = pic.is_some();
+        self.shared.effects.lock().unwrap().image = pic;
+        let mut m = Map::new();
+        m.insert("bgImage".into(), json!(has));
+        let bg_is_image = self.state.lock().unwrap().get("bg").and_then(Value::as_str) == Some("image");
+        if has {
+            m.insert("bg".into(), json!("image"));
+        } else if bg_is_image {
+            m.insert("bg".into(), json!("off"));
+        }
+        // Internal key: set directly (apply_set accepts it since it is in the state).
+        self.apply_set(m);
+    }
+
     pub fn pair_link(&self) -> String {
         let ips: Vec<String> = self.ips.lock().unwrap().iter().map(|ip| ip.to_string()).collect();
         let name = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "PC".into());
@@ -665,7 +709,10 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
                 if v.get("reset").and_then(Value::as_bool) == Some(true) {
                     hub.apply_set(reset_picture());
                 } else {
-                    hub.apply_set(v.clone());
+                    let mut v = v.clone();
+                    // Only the PC knows whether it has a background picture.
+                    v.remove("bgImage");
+                    hub.apply_set(v);
                 }
             }
             None
@@ -843,6 +890,13 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
             }
             msg = stream.next() => {
                 let Some(Ok(msg)) = msg else { break };
+                // Binary from the panel: the background picture (tag 9, BGR).
+                if let Message::Binary(b) = &msg {
+                    if b.first() == Some(&9) {
+                        hub.set_background(&b[1..]);
+                    }
+                    continue;
+                }
                 if let Message::Text(t) = msg {
                     if let Some(m) = parse_obj(&t) {
                         // Pairing controls: panel only (never accepted from a phone).

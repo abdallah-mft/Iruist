@@ -12,6 +12,8 @@ mod mfdec;
 mod render;
 mod report;
 mod usb;
+mod effects;
+mod winml;
 mod update;
 mod vcam;
 mod video;

@@ -1781,6 +1781,7 @@ dependencies = [
  "tracing-subscriber",
  "tray-icon",
  "windows",
+ "windows-collections",
  "winresource",
  "wry",
 ]

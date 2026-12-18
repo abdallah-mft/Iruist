@@ -1,7 +1,7 @@
 // Floating camera bubble: plain always-on-top video of the Iruist camera.
 // The window is transparent; the page draws the circle (or rounded square) with smooth
 // edges. Left-drag moves it, right-drag scales it (around its center), like CameraThing.
-import { drawLoop, pauseWhenHidden, connect, createVideo, drawView, easeVp, clampVp, orientationOf } from '/controls.js';
+import { drawLoop, pauseWhenHidden, connect, createVideo, drawView, easeVp, clampVp, orientationOf, lookFilter } from '/controls.js';
 
 const $ = (s) => document.querySelector(s);
 const bub = $('#bub'), canvas = $('#view'), ctx = canvas.getContext('2d', { alpha: true });
@@ -124,7 +124,9 @@ function draw(now) {
   else ctx.ellipse(W / 2, H / 2, W / 2 - pad, H / 2 - pad, 0, 0, Math.PI * 2);
   ctx.clip();
   const vp = lz > 1 ? clampVp({ ez: shown.ez * lz, cx: shown.cx, cy: shown.cy }) : shown;
+  ctx.filter = lookFilter(state.look);
   drawView(ctx, fresh ? f : null, f && f.displayWidth, f && f.displayHeight, vp, { ...o, mirror: o.mirror !== mirror }, W, H, false);
+  ctx.filter = 'none';
   ctx.restore();
   if (ring) {
     const lw = Math.max(2, Math.min(W, H) * 0.018);

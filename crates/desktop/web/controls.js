@@ -69,6 +69,65 @@ export function connect(role, { onText, onBin, onOpen, onClose, query = '' }) {
   return conn;
 }
 
+// ---------- color looks (same math as crates/desktop/src/effects.rs) ----------
+
+const LOOKS = {
+  warm: [1.05, [1.07, 1.0, 0.88], (x) => x],
+  cool: [1.0, [0.92, 1.0, 1.08], (x) => x],
+  mono: [0, [1, 1, 1], sCurve(0.25)],
+  film: [0.82, [1.04, 1.0, 0.93], (x) => 0.05 + 0.9 * sCurve(0.3)(x)],
+  vivid: [1.35, [1, 1, 1], sCurve(0.15)],
+};
+function sCurve(k) { return (x) => x + k * (x * x * (3 - 2 * x) - x); }
+
+/** Canvas filter for the preview so it matches the virtual camera ('none' when off). */
+export function lookFilter(look) {
+  const l = LOOKS[look];
+  if (!l) return 'none';
+  const id = 'look-' + look;
+  if (!document.getElementById(id)) {
+    const [sat, gain, curve] = l;
+    const W = [0.2126, 0.7152, 0.0722];
+    const rows = [0, 1, 2].map((c) => [0, 1, 2].map((j) => gain[c] * ((1 - sat) * W[j] + sat * (c === j ? 1 : 0))).concat([0, 0]).join(' '));
+    const table = Array.from({ length: 17 }, (_, i) => Math.min(1, Math.max(0, curve(i / 16))).toFixed(4)).join(' ');
+    const ns = 'http://www.w3.org/2000/svg';
+    let svg = document.getElementById('looks');
+    if (!svg) {
+      svg = document.createElementNS(ns, 'svg');
+      svg.id = 'looks';
+      svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+      svg.style.position = 'absolute';
+      document.body.append(svg);
+    }
+    const f = document.createElementNS(ns, 'filter');
+    f.id = id;
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+    f.innerHTML = `<feColorMatrix type="matrix" values="${rows.join(' ')} 0 0 0 1 0"/><feComponentTransfer>${['R', 'G', 'B'].map((c) => `<feFunc${c} type="table" tableValues="${table}"/>`).join('')}</feComponentTransfer>`;
+    svg.append(f);
+  }
+  return `url(#${id})`;
+}
+
+/** A picture file as the background message: tag 9, width, height, BGR (cover-fit to 1280x720). */
+export async function backgroundMessage(file) {
+  const W = 1280, H = 720;
+  const bmp = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const k = Math.max(W / bmp.width, H / bmp.height);
+  ctx.drawImage(bmp, (W - bmp.width * k) / 2, (H - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+  const rgba = ctx.getImageData(0, 0, W, H).data;
+  const out = new Uint8Array(9 + W * H * 3);
+  out[0] = 9;
+  new DataView(out.buffer).setUint32(1, W, true);
+  new DataView(out.buffer).setUint32(5, H, true);
+  for (let i = 0, o = 9; i < rgba.length; i += 4, o += 3) {
+    out[o] = rgba[i + 2]; out[o + 1] = rgba[i + 1]; out[o + 2] = rgba[i];
+  }
+  return out.buffer;
+}
+
 // ---------- ePTZ (port of crates/eptz) ----------
 
 export function clampVp(v) {
@@ -229,6 +288,7 @@ const ICON_PATHS = {
   download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4.5 19.5h15"/>',
   pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="16" cy="14.5" r="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-4.5-4.5L7 20"/>',
   mark: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/>',
 };
 export function icon(name) {
@@ -265,7 +325,7 @@ const fill = (input) => {
  * Build the settings panel. `send(patch)` applies a change.
  * Returns update(state, caps) to refresh values without stealing an active drag.
  */
-export function buildPanel(root, send, { role, raw = () => {} }) {
+export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {} }) {
   let state = {}, caps = null, capsKey = '', outputs = [], autostart = false;
   let pair = { code: '', required: true, count: 0 };
   const pairCode = h('b', { class: 'paircode' }, '');
@@ -498,6 +558,23 @@ export function buildPanel(root, send, { role, raw = () => {} }) {
       toggle('mirror', 'Mirror'),
       toggle('flip', 'Flip vertical'),
       toggle('grid', 'Thirds grid')));
+
+    if (role === 'desk') {
+      const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        file.value = '';
+        if (!f) return;
+        try { rawBin(await backgroundMessage(f)); } catch { alert('That picture could not be opened.'); }
+      });
+      const rm = h('button', { type: 'button', class: 'btn ghost', onclick: () => rawBin(new Uint8Array([9]).buffer) }, icon('x'), 'Remove picture');
+      live.set('bgImage#x', { set: (v) => (rm.hidden = !v) });
+      root.append(group('Effects',
+        select('look', 'Look', [['none', 'None'], ['warm', 'Warm'], ['cool', 'Cool'], ['mono', 'Black and white'], ['film', 'Film'], ['vivid', 'Vivid']]),
+        segmented('bg', 'Background', [['off', 'Off'], ['blur', 'Blur'], ['image', 'Picture']], (v) => (v === 'image' && !state.bgImage ? file.click() : send({ bg: v }))),
+        h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', onclick: () => file.click() }, icon('image'), 'Choose picture'), rm, file),
+        h('p', { class: 'hint' }, 'The background shows in call apps, not in this preview. It runs on the graphics card when it can')));
+    }
 
     root.append(group('Phone',
       toggle('mic', 'Microphone'),
