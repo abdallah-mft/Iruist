@@ -7,13 +7,14 @@ export const MAX_ZOOM = 8;
 /** Auto-reconnecting WebSocket with server clock sync. */
 export function connect(role, { onText, onBin, onOpen, onClose, query = '' }) {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const url = `${proto}://${location.host}/ws?role=${role}${query}`;
+  // `query` may be a function: re-read on every reconnect (pairing adds a token or code).
+  const url = () => `${proto}://${location.host}/ws?role=${role}${typeof query === 'function' ? query() : query}`;
   const conn = { ws: null, offsetUs: null, rttMs: null, samples: [] };
   let backoff = 300;
   let pingTimer = null;
 
   function open() {
-    const ws = new WebSocket(url);
+    const ws = new WebSocket(url());
     ws.binaryType = 'arraybuffer';
     conn.ws = ws;
     ws.onopen = () => {
@@ -222,6 +223,9 @@ const ICON_PATHS = {
   bubble: '<circle cx="11" cy="13" r="7"/><circle cx="18.5" cy="5.5" r="2.5"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
+  pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="16" cy="14.5" r="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   mark: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/>',
 };
@@ -259,8 +263,16 @@ const fill = (input) => {
  * Build the settings panel. `send(patch)` applies a change.
  * Returns update(state, caps) to refresh values without stealing an active drag.
  */
-export function buildPanel(root, send, { role }) {
+export function buildPanel(root, send, { role, raw = () => {} }) {
   let state = {}, caps = null, capsKey = '', outputs = [], autostart = false;
+  let pair = { code: '', required: true, count: 0 };
+  const pairCode = h('b', { class: 'paircode' }, '');
+  const forgetBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Every phone has to enter a code again on Wi-Fi', onclick: () => { if (confirm('Forget all paired phones? They will need the code again on Wi-Fi.')) raw({ t: 'forgetPhones' }); } }, icon('x'), 'Forget paired phones');
+  function showPair() {
+    pairCode.textContent = pair.required ? (pair.code || '').replace(/(\d{3})(\d{3})/, '$1 $2') : 'Off';
+    forgetBtn.lastChild.textContent = `Forget paired phones (${pair.count || 0})`;
+    forgetBtn.disabled = !pair.count;
+  }
   const live = new Map();
   let dragging = null;
   const pendingSend = new Map();
@@ -295,11 +307,12 @@ export function buildPanel(root, send, { role }) {
     return h('label', { class: 'row' }, h('span', { class: 'lbl' }, label), input, val);
   }
 
-  function toggle(id, label, onChange) {
+  /** A switch row. `sub` is an optional one-line explanation under the label. */
+  function toggle(id, label, onChange, sub) {
     const input = h('input', { type: 'checkbox', class: 'switch', role: 'switch', 'aria-label': label });
     input.addEventListener('change', () => (onChange ? onChange(input.checked) : send({ [id]: input.checked })));
     live.set(id + '#t', { set: (v) => (input.checked = !!v) });
-    return h('label', { class: 'row toggle' }, h('span', { class: 'lbl' }, label), input);
+    return h('label', { class: 'row toggle' }, h('span', { class: 'lbl' }, label, sub ? h('small', {}, sub) : ''), input);
   }
 
   function select(id, label, options, onChange) {
@@ -366,6 +379,10 @@ export function buildPanel(root, send, { role }) {
     pname.addEventListener('keydown', (e) => { if (e.key === 'Enter') psave(); });
     root.append(group('Profiles', plist,
       h('div', { class: 'preset-new' }, pname, h('button', { type: 'button', class: 'btn', onclick: psave }, icon('plus'), 'Save current')),
+      h('div', { class: 'row btns' }, h('button', {
+        type: 'button', class: 'btn ghost', title: 'Exposure, focus, white balance, image, framing and orientation back to automatic',
+        onclick: () => { if (confirm('Reset exposure, focus, white balance, image and framing to automatic?')) send({ reset: true }); },
+      }, icon('reset'), 'Reset picture settings')),
       h('p', { class: 'hint' }, 'Settings are also remembered for each phone')));
 
     // Lens
@@ -396,8 +413,9 @@ export function buildPanel(root, send, { role }) {
     nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
     root.append(group('Framing',
       slider('ez', 'Zoom', 1, MAX_ZOOM, 0.01, (v) => (+v).toFixed(1) + 'x', { log: true }),
-      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', onclick: () => send({ ez: 1, cx: 0.5, cy: 0.5 }) }, icon('crosshair'), 'Recenter')),
-      ...(t.faces ? [toggle('autoframe', 'Auto-framing (follows your face)')] : []),
+      // The desk has Recenter under the preview already.
+      ...(role === 'phone' ? [h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', onclick: () => send({ ez: 1, cx: 0.5, cy: 0.5 }) }, icon('crosshair'), 'Recenter'))] : []),
+      ...(t.faces ? [toggle('autoframe', 'Auto-framing', null, 'Keeps your face in the shot')] : []),
       list,
       h('div', { class: 'preset-new' }, nameInput, h('button', { type: 'button', class: 'btn', onclick: save }, icon('plus'), 'Save shot')),
       h('p', { class: 'hint' }, role === 'phone' ? 'Drag to pan, pinch to zoom, double-tap to recenter' : 'Drag to pan, scroll to zoom, double-click to recenter, click to focus')));
@@ -459,8 +477,8 @@ export function buildPanel(root, send, { role }) {
     }
     q.push(slider('bitrate', 'Bitrate', 1000, (caps && caps.maxBitrate) || 40000, 500, (v) => (v / 1000).toFixed(1) + ' Mb'));
     if (caps && caps.native) {
-      q.push(toggle('abr', 'Adapt to Wi-Fi (lower bitrate when the link is weak)'));
-      q.push(toggle('fpsLock', 'Keep full frame rate (off: brighter in the dark)'));
+      q.push(toggle('abr', 'Adapt to Wi-Fi', null, 'Lowers the bitrate when the link is weak'));
+      q.push(toggle('fpsLock', 'Keep full frame rate', null, 'Turn off for a brighter picture in the dark'));
     }
     if (caps && caps.codecs && caps.codecs.length > 1) q.push(segmented('codec', 'Codec', caps.codecs.map((c) => [c, c.toUpperCase()]), (v) => send({ codec: v })));
     root.append(group('Quality', ...q));
@@ -474,15 +492,18 @@ export function buildPanel(root, send, { role }) {
 
     root.append(group('Phone',
       toggle('mic', 'Microphone'),
-      ...(caps && caps.native ? [toggle('noise', 'Voice cleanup (echo and noise)')] : []),
-      toggle('stealth', 'Black screen')));
+      ...(caps && caps.native ? [toggle('noise', 'Voice cleanup', null, 'Removes echo and background noise')] : []),
+      toggle('stealth', 'Black screen', null, 'Phone screen goes dark, camera keeps running')));
 
     // This PC: usable even with no phone connected.
     if (role === 'desk') {
       const g = group('This PC',
       ...(outputs.length ? [select('micOut', 'Mic plays into', [['', 'Auto (VB-Cable)'], ...outputs.map((o) => [o, o])])] : []),
-      toggle('__autostart', 'Start with Windows (in the tray)', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }),
-      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('plus'), 'Open logs')),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Pairing code'), pairCode),
+      toggle('__pair', 'Ask new phones for the code', (on) => raw({ t: 'pairRequired', on }), 'On Wi-Fi only. USB is trusted. Keep this on in public places'),
+      h('div', { class: 'row btns' }, forgetBtn),
+      toggle('__autostart', 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('folder'), 'Open logs')),
       h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com'),
       );
       g.classList.add('pc');
@@ -499,6 +520,7 @@ export function buildPanel(root, send, { role }) {
         else if (key === 'shutter') c.set(!s.shutter);
         else if (key === 'focus') c.set(s.focus !== 'manual');
         else if (key === '__autostart') c.set(autostart);
+        else if (key === '__pair') c.set(pair.required);
         else c.set(s[key]);
       } else if (kind === 's') {
         if (key === 'wb') c.set(s.wb === 'auto' ? 'auto' : (WB_PRESETS.some(([v]) => +v === s.kelvin) ? String(s.kelvin) : 'manual'));
@@ -525,6 +547,8 @@ export function buildPanel(root, send, { role }) {
   return {
     /** Audio outputs on this PC, for the mic picker (desk only). */
     setAutostart(on) { autostart = !!on; refresh(); },
+    /** Pairing state from `info`: code shown on the PC, required, paired count. */
+    setPair(p) { if (p) { pair = p; showPair(); refresh(); } },
     setOutputs(list) {
       const next = Array.isArray(list) ? list : [];
       if (JSON.stringify(next) !== JSON.stringify(outputs)) { outputs = next; live.clear(); render(); refresh(); }

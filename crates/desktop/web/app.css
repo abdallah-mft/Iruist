@@ -93,7 +93,10 @@ input[type=range]::-moz-range-progress { height: 8px; border-radius: 6px; backgr
 input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--knob); }
 input[type=range]:disabled { opacity: 0.4; }
 
-.row.toggle { justify-content: space-between; cursor: pointer; }
+.row.toggle { justify-content: space-between; cursor: pointer; padding: 4px 0; }
+.row.toggle .lbl { flex: 1 1 auto; }
+.lbl small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--muted); opacity: 0.8; }
+.row.btns { margin: 8px 0 4px; }
 .switch { appearance: none; -webkit-appearance: none; margin: 0; width: 52px; height: 28px; flex: none; border: 2px solid var(--ink); cursor: pointer;
   border-radius: 18px 14px 18px 15px / 15px 18px 14px 18px;
   background: radial-gradient(circle at 13px 50%, var(--ink) 7px, transparent 8px) var(--surface); }
@@ -205,3 +208,7 @@ body.phone { overflow: hidden; touch-action: none; user-select: none; background
 .focusmark { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border: 2px solid var(--gold); border-radius: 12px;
   pointer-events: none; animation: focusmark 1.2s ease-out forwards; }
 @keyframes focusmark { 0% { transform: scale(1.4); opacity: 0; } 15% { transform: scale(1); opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* pairing code: read aloud from across the desk */
+.paircode { font: 600 20px/1 var(--mono); letter-spacing: 0.08em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.row .paircode { margin-left: auto; }

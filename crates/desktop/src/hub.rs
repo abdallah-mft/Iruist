@@ -67,6 +67,9 @@ pub struct Hub {
     audio_cmd: Mutex<Option<std::sync::mpsc::Sender<()>>>,
     data_dir: PathBuf,
     ips: Mutex<Vec<IpAddr>>,
+    pub pairing: crate::pair::Pairing,
+    /// Public-key fingerprint of our TLS certificate (the phone pins it).
+    pub fp: Mutex<String>,
     out: (u32, u32),
 }
 
@@ -78,6 +81,17 @@ const CAMERA_KEYS: &[&str] = &[
     "focusDistance", "wb", "kelvin", "flicker", "ois", "eis", "nr", "sharp", "fpsLock", "abr", "mic", "noise",
     "mirror", "flip", "rot", "autoframe",
 ];
+
+/// "Reset picture settings": exposure, focus, white balance, image, framing and
+/// orientation back to their defaults. Lens, resolution, bitrate and mic stay.
+fn reset_picture() -> Map<String, Value> {
+    const KEYS: &[&str] = &[
+        "ev", "aeLock", "iso", "shutter", "focus", "focusDistance", "wb", "kelvin", "flicker", "ois", "eis", "nr",
+        "sharp", "fpsLock", "abr", "mirror", "flip", "rot", "autoframe", "ez", "cx", "cy", "torch",
+    ];
+    let d = default_state();
+    KEYS.iter().filter_map(|k| d.get(*k).map(|v| (k.to_string(), v.clone()))).collect()
+}
 
 fn default_state() -> Map<String, Value> {
     let v = json!({
@@ -121,7 +135,10 @@ impl Hub {
             }
         }
         let (desks, _) = broadcast::channel(512);
+        let pairing = crate::pair::Pairing::load(data_dir.join("paired.json"));
         let hub = Arc::new(Self {
+            pairing,
+            fp: Mutex::new(String::new()),
             state: Mutex::new(state),
             caps: Mutex::new(Value::Null),
             codec: Mutex::new(None),
@@ -358,6 +375,11 @@ impl Hub {
         tracing::info!("network changed: {:?}", ips);
         *cur = ips;
         drop(cur);
+        self.send_info();
+    }
+
+    /// Push `info` (addresses, pairing code, outputs) to every open panel.
+    pub fn send_info(&self) {
         let _ = self.desks.send(Out::Text(json!({"t": "info", "v": self.info()}).to_string()));
     }
 
@@ -370,6 +392,11 @@ impl Hub {
             "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
             "outputs": audio::find_device_names(),
             "vcam": self.shared.stats.lock().unwrap().vcam,
+            "pair": {
+                "code": self.pairing.code(),
+                "required": self.pairing.required(),
+                "count": self.pairing.count(),
+            },
         })
     }
 }
@@ -457,10 +484,18 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
         .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
         .route("/logo.svg", static_bytes!("../web/logo.svg", "image/svg+xml"))
-        .route("/info", get(|State(h): State<Arc<Hub>>| async move { axum::Json(h.info()) }))
+        .route("/info", get(info_page))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))
         .with_state(hub)
+}
+
+/// Addresses, device names and the pairing code: this PC only.
+async fn info_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, State(h): State<Arc<Hub>>) -> Response {
+    if !addr.ip().is_loopback() {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
+    axum::Json(h.info()).into_response()
 }
 
 async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
@@ -516,7 +551,31 @@ async fn ws_handler(
     match q.get("role").map(String::as_str) {
         Some("phone") => {
             let name: String = q.get("name").cloned().unwrap_or_else(|| "Phone".into()).chars().take(40).collect();
-            ws.on_upgrade(move |s| phone_session(hub, s, addr, name))
+            // USB (adb tunnel) arrives on loopback and is trusted; Wi-Fi must be paired.
+            let verdict = if addr.ip().is_loopback() {
+                crate::pair::Verdict::Ok
+            } else {
+                hub.pairing.check(&name, q.get("token").map(String::as_str), q.get("code").map(String::as_str))
+            };
+            match verdict {
+                crate::pair::Verdict::Ok => ws.on_upgrade(move |s| phone_session(hub, s, addr, name, None)),
+                crate::pair::Verdict::Paired(token) => {
+                    hub.send_info();
+                    ws.on_upgrade(move |s| phone_session(hub, s, addr, name, Some(token)))
+                }
+                crate::pair::Verdict::NeedCode { bad, locked } => {
+                    if bad {
+                        tracing::warn!("pairing: wrong code from {name} ({addr})");
+                        hub.send_info();
+                    }
+                    // Upgrade, say why, close: browsers cannot read an HTTP error on a WebSocket.
+                    ws.on_upgrade(move |mut s| async move {
+                        let m = json!({"t": "need_code", "bad": bad, "locked": locked}).to_string();
+                        let _ = s.send(Message::Text(m.into())).await;
+                        let _ = s.send(Message::Close(None)).await;
+                    })
+                }
+            }
         }
         // The control panel sees the camera: only this PC may open it.
         _ if addr.ip().is_loopback() => ws.on_upgrade(move |s| desk_session(hub, s)),
@@ -536,7 +595,11 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
     match m.get("t").and_then(Value::as_str)? {
         "set" => {
             if let Some(Value::Object(v)) = m.get("v") {
-                hub.apply_set(v.clone());
+                if v.get("reset").and_then(Value::as_bool) == Some(true) {
+                    hub.apply_set(reset_picture());
+                } else {
+                    hub.apply_set(v.clone());
+                }
             }
             None
         }
@@ -555,7 +618,8 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
         }
         // The phone app crashed last time: keep its report in our log.
         "crash" => {
-            tracing::error!("phone app crash report:\n{}", m.get("v").and_then(serde_json::Value::as_str).unwrap_or(""));
+            let report: String = m.get("v").and_then(serde_json::Value::as_str).unwrap_or("").chars().take(16_000).collect();
+            tracing::error!("phone app crash report:\n{report}");
             None
         }
         // Largest face from the phone's detector: auto-framing moves the digital camera to it.
@@ -572,7 +636,7 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
     }
 }
 
-async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name: String) {
+async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name: String, token: Option<String>) {
     let id = hub.next_id.fetch_add(1, Ordering::Relaxed);
     let link = if addr.ip().is_loopback() { "USB" } else { "Wi-Fi" };
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -581,6 +645,10 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
     tracing::info!("phone connected: {name} via {link} ({addr})");
     hub.restore_phone_settings(&name);
     let (mut sink, mut stream) = socket.split();
+    if let Some(token) = token {
+        let fp = hub.fp.lock().unwrap().clone();
+        let _ = sink.send(Message::Text(json!({"t": "paired", "token": token, "fp": fp}).to_string().into())).await;
+    }
     let _ = sink.send(Message::Text(hub.state_msg().into())).await;
     let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": true, "link": link}).to_string()));
 
@@ -710,6 +778,21 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                 let Some(Ok(msg)) = msg else { break };
                 if let Message::Text(t) = msg {
                     if let Some(m) = parse_obj(&t) {
+                        // Pairing controls: panel only (never accepted from a phone).
+                        match m.get("t").and_then(Value::as_str) {
+                            Some("pairRequired") => {
+                                hub.pairing.set_required(m.get("on").and_then(Value::as_bool).unwrap_or(true));
+                                hub.send_info();
+                                continue;
+                            }
+                            Some("forgetPhones") => {
+                                hub.pairing.forget_all();
+                                tracing::info!("pairing: all phones forgotten");
+                                hub.send_info();
+                                continue;
+                            }
+                            _ => {}
+                        }
                         if m.get("t").and_then(Value::as_str) == Some("video") {
                             let on = m.get("on").and_then(Value::as_bool).unwrap_or(true);
                             if on && !video_on {

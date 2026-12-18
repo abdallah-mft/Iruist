@@ -12,7 +12,7 @@ const conn = connect('desk', { onText, onBin: (b) => video.push(b), onOpen: () =
 let restatePause = null;
 const video = createVideo(conn, () => kick());
 restatePause = pauseWhenHidden(conn, video);
-const panel = buildPanel($('#panel'), send, { role: 'desk' });
+const panel = buildPanel($('#panel'), send, { role: 'desk', raw: (m) => conn.send(m) });
 window.__iruistAutostart = (on) => panel.setAutostart(on);
 try { window.ipc.postMessage('ready'); } catch {}
 attachGestures(canvas, () => state, (vp) => send(vp));
@@ -43,7 +43,7 @@ attachGestures(canvas, () => state, (vp) => send(vp));
 }
 $('#recenter').append(icon('crosshair'), 'Recenter');
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
-$('#bubble').append(icon('bubble'), 'Bubble');
+$('#bubble').append(icon('pip'), 'Bubble');
 $('#bye').append(icon('x'), 'Disconnect');
 $('#bye').onclick = () => conn.send({ t: 'bye' });
 $('#bubble').onclick = () => { try { window.ipc.postMessage('bubble'); } catch { open('/bubble', 'bubble', 'width=280,height=280'); } };
@@ -68,6 +68,9 @@ function onText(m) {
       $('#url').textContent = (m.v.urls || [])[0] || '';
       $('#qr').src = '/qr.svg?' + Date.now();
       panel.setOutputs(m.v.outputs);
+      panel.setPair(m.v.pair);
+      $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
+      $('#pairline').hidden = !(m.v.pair && m.v.pair.required);
       break;
   }
 }

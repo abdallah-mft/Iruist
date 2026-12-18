@@ -11,7 +11,12 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.X509TrustManager
 
 /** Monotonic local clock in microseconds (same base as camera REALTIME timestamps). */
 fun nowUs(): Long = SystemClock.elapsedRealtimeNanos() / 1000
@@ -21,13 +26,37 @@ fun nowUs(): Long = SystemClock.elapsedRealtimeNanos() / 1000
  * Wire format matches crates/desktop/src/hub.rs.
  */
 class Link(
-    private val url: String,
+    /** Re-read on every reconnect: pairing swaps the code for a token. */
+    private val url: () -> String,
     private val listener: Listener,
+    /** Wi-Fi: TLS with the PC's key pinned (null pin = first contact, remember what we see). */
+    private val tls: Boolean = false,
+    private val pin: String? = null,
 ) {
     interface Listener {
         fun onOpen()
         fun onClosed()
         fun onMessage(m: JSONObject)
+        /** The PC presented a different key than the one we paired with. */
+        fun onPinMismatch() {}
+    }
+
+    /** SHA-256 of the PC's public key seen in the last TLS handshake. */
+    @Volatile var seenFp: String? = null
+        private set
+    @Volatile private var pinMismatch = false
+
+    private val trust = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) = throw CertificateException()
+        override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
+            val fp = MessageDigest.getInstance("SHA-256").digest(chain[0].publicKey.encoded).joinToString("") { "%02x".format(it) }
+            seenFp = fp
+            if (pin != null && fp != pin) {
+                pinMismatch = true
+                throw CertificateException("Iruist PC key changed")
+            }
+        }
+        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
     }
 
     private val thread = HandlerThread("link").apply { start() }
@@ -36,6 +65,14 @@ class Link(
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
         .pingInterval(4, TimeUnit.SECONDS)
+        .apply {
+            if (tls) {
+                // Self-signed PC certificate: trust comes from the pinned key, not a CA or the IP name.
+                val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+                sslSocketFactory(ctx.socketFactory, trust)
+                hostnameVerifier { _, _ -> true }
+            }
+        }
         .build()
 
     @Volatile private var ws: WebSocket? = null
@@ -67,7 +104,7 @@ class Link(
     private fun connect() {
         if (closed) return
         val gen = ++generation
-        ws = client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
+        ws = client.newWebSocket(Request.Builder().url(url()).build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (gen != generation) return
                 ws = webSocket
@@ -101,6 +138,12 @@ class Link(
         ws = null
         handler.removeCallbacks(pingTask)
         if (wasOpen) listener.onClosed()
+        if (pinMismatch) {
+            // Never retry against a PC we cannot trust.
+            closed = true
+            listener.onPinMismatch()
+            return
+        }
         if (!closed) {
             generation++
             handler.postDelayed({ connect() }, backoffMs)

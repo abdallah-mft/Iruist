@@ -16,7 +16,7 @@
   <span class="spacer"></span>
   <span id="heat" class="status" hidden><span class="dot"></span><span class="txt">Phone hot</span></span>
   <span id="mic" class="status"><span class="dot"></span><span class="txt">Mic</span></span>
-  <button id="bubble" class="btn" type="button" title="Floating camera bubble, always on top (also in the tray menu)"></button>
+  <button id="bubble" class="btn ghost" type="button" title="Floating camera bubble, always on top. Ctrl+Alt+B"></button>
   <button id="theme" class="btn ghost" type="button" title="Switch dark and light theme"></button>
   <span id="tally" class="tally" title="Lights up while an app is using the Iruist camera"><span class="lamp"></span><span class="txt">Camera idle</span></span>
 </header>
@@ -48,6 +48,7 @@
             <p class="lead">Phone and PC on the same Wi-Fi, or plugged in with USB debugging on.</p>
             <ol>
               <li><span>Open <b>Iruist</b> on the phone. It finds this PC by itself</span></li>
+              <li id="pairline"><span>On Wi-Fi, enter this code on the phone once: <b id="paircode" class="paircode"></b></span></li>
               <li><span>No app? Scan the code and open it in <b>Chrome</b>, then tap <b>Advanced, Proceed</b> once</span></li>
               <li><span>USB: plug in and allow USB debugging. The app opens by itself</span></li>
             </ol>

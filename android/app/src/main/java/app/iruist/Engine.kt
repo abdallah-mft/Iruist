@@ -25,7 +25,7 @@ data class Status(
     val message: String? = null,
 )
 
-enum class Phase { Idle, Connecting, Live, Reconnecting }
+enum class Phase { Idle, Connecting, Live, Reconnecting, Pairing }
 
 /** Preview geometry for the UI overlay. */
 data class PreviewInfo(val width: Int = 1920, val height: Int = 1080, val rotation: Int = 0, val front: Boolean = false)
@@ -70,6 +70,7 @@ object Engine {
     private val audioPacket = ByteArray(13 + 960)
 
     fun init(context: Context) {
+        Pairs.init(context)
         if (::app.isInitialized) return
         app = context.applicationContext
         camera = CameraEngine(app, handler)
@@ -128,9 +129,42 @@ object Engine {
     @Volatile var lostAt = 0L
         private set
 
+    /** Code typed on the pairing screen; sent until the PC answers with a token. */
+    @Volatile private var pairCode: String? = null
+
+    /** The user typed the code shown on the PC. */
+    fun pair(code: String) = handler.post {
+        val host = _status.value.host ?: return@post
+        // A new pairing replaces the old one (also after the PC's key changed).
+        Pairs.forget(host.name)
+        pairCode = code.filter { it.isDigit() }
+        _status.value = _status.value.copy(phase = Phase.Connecting, message = null)
+        openLink(host)
+    }
+
     private fun openLink(host: Host) {
+        link?.close()
         val name = URLEncoder.encode(Build.MODEL ?: "Android", "UTF-8")
-        link = Link("ws://${host.address}:${host.port}/ws?role=phone&name=$name", object : Link.Listener {
+        // USB rides the adb tunnel (trusted, plain). Wi-Fi is TLS, paired and pinned.
+        val tls = !host.usb
+        val url = {
+            val q = StringBuilder("role=phone&name=$name")
+            if (tls) {
+                Pairs.token(host.name)?.let { q.append("&token=").append(it) }
+                pairCode?.let { q.append("&code=").append(it) }
+            }
+            "${if (tls) "wss" else "ws"}://${host.address}:${host.port}/ws?$q"
+        }
+        link = Link(url, object : Link.Listener {
+            override fun onPinMismatch() {
+                handler.post {
+                    link = null
+                    _status.value = _status.value.copy(
+                        phase = Phase.Pairing,
+                        message = "This PC's security key changed. If Iruist was reinstalled there, enter its new code. If not, someone may be pretending to be your PC.",
+                    )
+                }
+            }
             override fun onOpen() { handler.post { lostAt = 0; onLinkOpen() } }
             override fun onClosed() {
                 handler.post {
@@ -140,7 +174,7 @@ object Engine {
                 }
             }
             override fun onMessage(m: JSONObject) { handler.post { handleMessage(m) } }
-        }).also { it.start() }
+        }, tls = tls, pin = if (tls) Pairs.pin(host.name) else null).also { it.start() }
     }
 
     private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null
@@ -197,6 +231,26 @@ object Engine {
                 if (started) camera.update(captureParams())
             }
             "stats" -> _stats.value = m.optJSONObject("v")
+            // Wi-Fi and not paired yet (or the token was forgotten on the PC).
+            "need_code" -> {
+                link?.close()
+                link = null
+                pairCode = null
+                val locked = m.optInt("locked", 0)
+                _status.value = _status.value.copy(
+                    phase = Phase.Pairing,
+                    message = when {
+                        locked > 0 -> "Too many wrong codes. Wait $locked s, then enter the new code shown on the PC."
+                        m.optBoolean("bad") -> "Wrong code. Check the code in Iruist on the PC."
+                        else -> null
+                    },
+                )
+            }
+            "paired" -> {
+                val host = _status.value.host
+                if (host != null) Pairs.save(host.name, m.optString("token"), link?.seenFp ?: m.optString("fp").ifEmpty { null })
+                pairCode = null
+            }
         }
     }
 

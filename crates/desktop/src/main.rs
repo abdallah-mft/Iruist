@@ -7,6 +7,7 @@
 mod audio;
 mod gui;
 mod hub;
+mod pair;
 mod mfdec;
 mod render;
 mod usb;
@@ -22,6 +23,8 @@ pub const HTTPS_PORT: u16 = 47820;
 pub const HTTP_PORT: u16 = 47821;
 /// Native app port: phone role only, plain WebSocket.
 pub const APP_PORT: u16 = 47822;
+/// Phone app over Wi-Fi: TLS, certificate key pinned by the phone after pairing.
+pub const APP_TLS_PORT: u16 = 47824;
 
 fn data_dir() -> PathBuf {
     let d = dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("Iruist");
@@ -43,45 +46,56 @@ fn lan_ips() -> Vec<IpAddr> {
 }
 
 /// Self-signed cert covering all LAN IPs. Reused across runs so the phone
-/// only has to accept it once; regenerated when the IP set changes.
-fn load_or_create_cert(ips: &[IpAddr]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+/// only has to accept it once; regenerated when the IP set changes, always with
+/// the same key, so the key fingerprint the phone pins stays valid.
+/// Returns (cert PEM, key PEM, key fingerprint).
+fn load_or_create_cert(ips: &[IpAddr]) -> anyhow::Result<(Vec<u8>, Vec<u8>, String)> {
     let dir = data_dir();
     let (cp, kp, sp) = (dir.join("cert.pem"), dir.join("key.pem"), dir.join("cert.sans"));
     let mut sans: Vec<String> = ips.iter().map(|i| i.to_string()).collect();
     sans.push("localhost".into());
     sans.sort();
     let want = sans.join(",");
-    if let (Ok(c), Ok(k), Ok(s)) = (std::fs::read(&cp), std::fs::read(&kp), std::fs::read_to_string(&sp)) {
+    let key = match std::fs::read_to_string(&kp).ok().and_then(|k| rcgen::KeyPair::from_pem(&k).ok()) {
+        Some(k) => k,
+        None => {
+            let k = rcgen::KeyPair::generate().context("generate key")?;
+            std::fs::write(&kp, k.serialize_pem())?;
+            let _ = std::fs::remove_file(&sp);
+            k
+        }
+    };
+    let fp = pair::key_fingerprint(&rcgen::PublicKeyData::subject_public_key_info(&key));
+    if let (Ok(c), Ok(s)) = (std::fs::read(&cp), std::fs::read_to_string(&sp)) {
         if s == want {
-            return Ok((c, k));
+            return Ok((c, key.serialize_pem().into_bytes(), fp));
         }
     }
-    let ck = rcgen::generate_simple_self_signed(sans).context("generate cert")?;
-    let (c, k) = (ck.cert.pem().into_bytes(), ck.signing_key.serialize_pem().into_bytes());
+    let cert = rcgen::CertificateParams::new(sans).context("cert params")?.self_signed(&key).context("sign cert")?;
+    let c = cert.pem().into_bytes();
     std::fs::write(&cp, &c)?;
-    std::fs::write(&kp, &k)?;
     std::fs::write(&sp, want)?;
-    Ok((c, k))
+    Ok((c, key.serialize_pem().into_bytes(), fp))
 }
 
 /// Announce `_iruist._tcp` so the phone app finds this PC without an IP.
-fn advertise(ips: &[IpAddr]) -> Option<mdns_sd::ServiceDaemon> {
+fn advertise(ips: &[IpAddr], fp: &str) -> Option<mdns_sd::ServiceDaemon> {
     let mdns = mdns_sd::ServiceDaemon::new().ok()?;
     let host = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "iruist-pc".into());
-    let props = [("name", host.as_str()), ("v", env!("CARGO_PKG_VERSION"))];
+    let props = [("name", host.as_str()), ("v", env!("CARGO_PKG_VERSION")), ("tls", "1"), ("fp", fp)];
     let info = mdns_sd::ServiceInfo::new(
         "_iruist._tcp.local.",
         &host,
         &format!("{}.local.", host.replace(' ', "-")),
         ips,
-        APP_PORT,
+        APP_TLS_PORT,
         &props[..],
     )
     .ok()?
     // Follow address changes (sleep/wake, another Wi-Fi) without a restart.
     .enable_addr_auto();
     match mdns.register(info) {
-        Ok(()) => tracing::info!("mDNS: advertising {host} on port {APP_PORT}"),
+        Ok(()) => tracing::info!("mDNS: advertising {host} on port {APP_TLS_PORT}"),
         Err(e) => tracing::warn!("mDNS failed: {e}"),
     }
     Some(mdns)
@@ -150,18 +164,22 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     let app = hub::router(hub.clone());
     usb::spawn();
 
-    let (cert, key) = load_or_create_cert(&ips)?;
+    let (cert, key, fp) = load_or_create_cert(&ips)?;
+    *hub.fp.lock().unwrap() = fp.clone();
     let tls = axum_server::tls_rustls::RustlsConfig::from_pem(cert, key).await?;
 
     let https: SocketAddr = ([0, 0, 0, 0], HTTPS_PORT).into();
     let http: SocketAddr = ([127, 0, 0, 1], HTTP_PORT).into();
     let a1 = app.clone().into_make_service_with_connect_info::<SocketAddr>();
     let a2 = app.into_make_service_with_connect_info::<SocketAddr>();
-    let s1 = tokio::spawn(axum_server::bind_rustls(https, tls).serve(a1));
+    let s1 = tokio::spawn(axum_server::bind_rustls(https, tls.clone()).serve(a1));
     let s2 = tokio::spawn(axum_server::bind(http).serve(a2));
     let a3 = hub::phone_router(hub.clone()).into_make_service_with_connect_info::<SocketAddr>();
-    let s3 = tokio::spawn(axum_server::bind(SocketAddr::from(([0, 0, 0, 0], APP_PORT))).serve(a3));
-    let _mdns = advertise(&ips);
+    // Plain WebSocket only on loopback: the USB (adb reverse) tunnel. Wi-Fi phones use TLS.
+    let s3 = tokio::spawn(axum_server::bind(SocketAddr::from(([127, 0, 0, 1], APP_PORT))).serve(a3));
+    let a4 = hub::phone_router(hub.clone()).into_make_service_with_connect_info::<SocketAddr>();
+    let s4 = tokio::spawn(axum_server::bind_rustls(SocketAddr::from(([0, 0, 0, 0], APP_TLS_PORT)), tls).serve(a4));
+    let _mdns = advertise(&ips, &fp);
     {
         let hub = hub.clone();
         tokio::spawn(async move {
@@ -200,6 +218,7 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
         r = s1 => r?.context("https server")?,
         r = s2 => r?.context("http server")?,
         r = s3 => r?.context("app server")?,
+        r = s4 => r?.context("app TLS server")?,
         _ = tokio::signal::ctrl_c() => {}
     }
     Ok(())

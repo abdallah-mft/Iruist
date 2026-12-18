@@ -84,7 +84,9 @@ async function start() {
   try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch {}
   try { await screen.orientation.lock('landscape'); } catch {}
   conn = connect('phone', {
-    query: '&name=' + encodeURIComponent(deviceName()),
+    query: () => '&name=' + encodeURIComponent(deviceName())
+      + (localStorage.iruistToken ? '&token=' + encodeURIComponent(localStorage.iruistToken) : '')
+      + (pairCode ? '&code=' + encodeURIComponent(pairCode) : ''),
     onOpen: () => { status('Connected', true); needKf = true; if (encCfg) conn.send({ t: 'codec', v: encCfg.codec }); if (caps) conn.send({ t: 'caps', v: caps }); },
     onClose: () => status('Reconnecting', false),
     onText,
@@ -95,8 +97,20 @@ async function start() {
   setInterval(reportStats, 1000);
 }
 
+// Pairing: a code typed once, then a token kept in this browser.
+let pairCode = '';
+function askCode(m) {
+  const why = m.locked ? `Too many wrong codes. Wait ${m.locked} s, then enter the new code shown on the PC` : m.bad ? 'Wrong code. Enter the code shown on the PC' : 'Enter the pairing code shown in Iruist on the PC';
+  localStorage.removeItem('iruistToken');
+  const c = prompt(why);
+  if (c == null) { conn.stop(); stopCamera(); stopAudio(); status('Not paired', false); return; }
+  pairCode = c.replace(/\D/g, '');
+}
+
 function onText(m) {
   switch (m.t) {
+    case 'need_code': askCode(m); break;
+    case 'paired': localStorage.iruistToken = m.token; pairCode = ''; break;
     case 'state': onState(m.v); break;
     case 'kf': needKf = true; break;
     case 'bye':

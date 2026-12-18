@@ -72,8 +72,9 @@ fun IruistApp(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConn
     val status by Engine.status.collectAsState()
     IruistTheme {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            if (status.phase == Phase.Idle) ConnectScreen(hosts, hasCamera, onGrant, onConnect)
+            if (status.phase == Phase.Idle || status.phase == Phase.Pairing) ConnectScreen(hosts, hasCamera, onGrant, onConnect)
             else CameraScreen()
+            if (status.phase == Phase.Pairing) PairDialog(status.host?.name ?: "PC", status.message)
         }
     }
 }
@@ -124,7 +125,7 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             }
             Spacer(Modifier.height(18.dp))
             var ip by remember { mutableStateOf("") }
-            val go = { ip.trim().takeIf { it.isNotEmpty() }?.let { onConnect(Host(it, it, 47822, usb = false)) } }
+            val go = { ip.trim().takeIf { it.isNotEmpty() }?.let { onConnect(Host(it, it, 47824, usb = false)) } }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f).height(44.dp).sketch(fill = C.surface, seed = 33).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                     if (ip.isEmpty()) Text("PC address, like 192.168.1.20", style = T.body2.copy(color = C.faint))
@@ -141,6 +142,37 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
         }
     }
         ThemeToggle(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
+    }
+}
+
+/** First Wi-Fi connection to a PC: type the 6-digit code it shows. */
+@Composable
+fun PairDialog(pc: String, message: String?) {
+    var code by remember { mutableStateOf("") }
+    val go = { if (code.length == 6) Engine.pair(code) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(420.dp).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 41).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Pair with $pc", style = T.heading)
+            Text(message ?: "Enter the code shown in Iruist on the PC, under This PC. You only do this once.", style = T.body2.copy(color = if (message != null) C.accent else C.muted))
+            Box(Modifier.fillMaxWidth().height(56.dp).sketch(fill = C.surface, seed = 43).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                if (code.isEmpty()) Text("000 000", style = T.title.copy(fontFamily = Mono, color = C.faint))
+                BasicTextField(
+                    value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, singleLine = true,
+                    textStyle = T.title.copy(fontFamily = Mono, letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                    cursorBrush = SolidColor(C.accent),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { go() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                Button("Cancel") { Engine.disconnect() }
+                Button("Pair", primary = true) { go() }
+            }
+        }
     }
 }
 
