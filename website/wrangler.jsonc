@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "iruist",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  }
+}
