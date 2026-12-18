@@ -50,4 +50,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    // QR scanning through Google Play services: no camera permission, no bundled model.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // The scanner pulls an old Fragment; ActivityResult APIs need 1.3+.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 }

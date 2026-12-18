@@ -63,10 +63,11 @@ class MainActivity : ComponentActivity() {
         hasCamera.value = granted(Manifest.permission.CAMERA)
         autoUsb = intent?.getBooleanExtra("usb", false) == true
         if (!hasCamera.value) requestPermissions()
+        PairLink.offer(intent?.data, scanned = false)
 
         setContent {
             val hosts by discovery.hosts.collectAsState()
-            IruistApp(hosts, hasCamera.value, ::requestPermissions, ::connect)
+            IruistApp(hosts, hasCamera.value, ::requestPermissions, ::connect, ::pairWith)
         }
 
         lifecycleScope.launch { Updates.check(applicationContext) }
@@ -133,6 +134,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
+        PairLink.offer(intent.data, scanned = false)
         if (intent.getBooleanExtra("usb", false)) {
             autoUsb = true
             discovery.hosts.value.firstOrNull { it.usb }?.let { if (Engine.status.value.host?.usb != true) connect(it) }
@@ -156,6 +159,12 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         val r = (if (Build.VERSION.SDK_INT >= 30) display?.rotation else windowManager.defaultDisplay.rotation) ?: Surface.ROTATION_90
         Engine.onDisplayRotation(when (r) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 })
+    }
+
+    private fun pairWith(h: Host, code: String) {
+        if (!hasCamera.value) return requestPermissions()
+        prefs.edit().putString("last", h.address).apply()
+        Engine.connectWithCode(h, code)
     }
 
     private fun connect(h: Host) {

@@ -72,13 +72,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 @Composable
-fun IruistApp(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConnect: (Host) -> Unit) {
+fun IruistApp(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConnect: (Host) -> Unit, onPair: (Host, String) -> Unit) {
     val status by Engine.status.collectAsState()
+    val offer by app.iruist.PairLink.offer.collectAsState()
     IruistTheme {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             if (status.phase == Phase.Idle || status.phase == Phase.Pairing) ConnectScreen(hosts, hasCamera, onGrant, onConnect)
             else CameraScreen()
             if (status.phase == Phase.Pairing) PairDialog(status.host?.name ?: "PC", status.message)
+            offer?.let { OfferDialog(it, onPair) }
         }
     }
 }
@@ -126,6 +128,9 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 }
             }
             Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
+            Button("Scan the PC's QR code", onClick = { app.iruist.PairLink.scan(ctx) {} })
+            Spacer(Modifier.height(8.dp))
             Text(
                 "PC app and updates: iruist.w-meftah.workers.dev",
                 style = T.body2.copy(color = C.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
@@ -228,8 +233,49 @@ fun PairDialog(pc: String, message: String?) {
                 },
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Button("Scan QR code") { keyboard?.hide(); app.iruist.PairLink.scan(ctx) {} }
+                Spacer(Modifier.weight(1f))
                 Button("Cancel") { keyboard?.hide(); Engine.disconnect() }
                 Button("Pair", primary = true) { go() }
+            }
+        }
+    }
+}
+
+/** A pairing link: from our own scanner it pairs straight away, from another app the user confirms. */
+@Composable
+fun OfferDialog(o: app.iruist.PairLink.Offer, onPair: (Host, String) -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val go = {
+        busy = true
+        error = null
+        scope.launch {
+            val host = app.iruist.PairLink.resolve(o)
+            busy = false
+            if (host == null) error = "Could not reach ${o.name}. Is the phone on the same Wi-Fi as the PC?"
+            else { app.iruist.PairLink.dismiss(); onPair(host, o.code) }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(o) { if (o.scanned) go() }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(440.dp).sketch(fill = C.paper, shadow = C.accentFill, corner = 18.dp, seed = 47).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Pair with ${o.name}?", style = T.heading)
+            Text(
+                error ?: if (busy) "Connecting..." else "This phone's camera will stream to the PC called ${o.name}. Continue only if you scanned the code on your own PC.",
+                style = T.body2.copy(color = if (error != null) C.red else C.muted),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                Button("Cancel") { app.iruist.PairLink.dismiss() }
+                if (!busy) Button(if (error != null) "Try again" else "Pair", primary = true) { go() }
             }
         }
     }

@@ -116,6 +116,13 @@ object Engine {
         watchNetwork()
     }
 
+    /** Pair with the code from the PC's QR code, pinned to the key it carried. */
+    fun connectWithCode(host: Host, code: String) {
+        Pairs.forget(host.name)
+        pairCode = code.filter { it.isDigit() }
+        connect(host)
+    }
+
     /** Same PC found at a new address (sleep, DHCP, other Wi-Fi): move the link, keep the camera. */
     fun retarget(host: Host) = handler.post {
         val cur = _status.value.host ?: return@post
