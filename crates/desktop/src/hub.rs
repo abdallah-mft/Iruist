@@ -484,7 +484,7 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/manifest.json", asset!("../web/manifest.json", "application/manifest+json"))
         .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
         .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
-        .route("/logo.svg", static_bytes!("../web/logo.svg", "image/svg+xml"))
+        .route("/logo.png", static_bytes!("../web/logo.png", "image/png"))
         .route("/info", get(info_page))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))

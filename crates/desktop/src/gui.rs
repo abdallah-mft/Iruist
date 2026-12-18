@@ -279,7 +279,7 @@ pub fn claim_instance() -> Option<std::net::TcpListener> {
     }
 }
 
-/// App mark (phone, Wi-Fi, monitor) as raw RGBA, rendered from web/logo.svg into
+/// App mark as raw RGBA, made by scripts/logo.py from assets/logo-source.png into
 /// assets/icon{32,64}.rgba. Sizes: 32 (tray) and 64 (windows).
 fn icon_rgba(size: u32) -> Vec<u8> {
     match size {
