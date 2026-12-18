@@ -29,8 +29,7 @@
 .features li { display:flex; gap:1rem; align-items:flex-start; }
 .features h3 { margin-bottom:.2rem; }
 .features p { margin:0; }
-.doodle-sm { flex:none; }
-[data-theme="dark"] .doodle-sm { background:#F3EFE6; border-radius:48% 52% 46% 54%; padding:4px; width:44px; height:44px; }
+.ico { width:52px; height:52px; flex:none; overflow:visible; }
 
 .bubble { margin:0; display:grid; place-items:center; }
 .bubble img { width:min(320px, 80%); height:auto; border-radius:50%; }
