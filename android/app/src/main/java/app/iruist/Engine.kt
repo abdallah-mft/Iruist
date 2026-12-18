@@ -150,6 +150,32 @@ object Engine {
         openLink(host)
     }
 
+    /** What discovery last listed, for the report. */
+    @Volatile var lastHosts: List<Host> = emptyList()
+
+    /** The last connection error, technical and with addresses cut short, for the report. */
+    @Volatile var lastError: String? = null
+        private set
+
+    /** The last connection-failure text shown, cleared once the link is up. */
+    private var linkMessage: String? = null
+
+    /** Why the PC could not be reached, in words that point at the fix. Null: say nothing. */
+    private fun failureReason(host: Host, t: Throwable, httpCode: Int?): String? {
+        if (host.usb) return null // The cable tunnel comes and goes; Wi-Fi takes over.
+        val text = generateSequence(t) { it.cause }.joinToString(" ") { "${it.javaClass.simpleName} ${it.message}" }
+        return when {
+            httpCode != null -> tr("{0} turned the connection down ({1}).", host.name, httpCode.toString())
+            "ECONNREFUSED" in text || "Connection refused" in text -> tr("{0} refused the connection. Is Iruist running on the PC?", host.name)
+            "ENETUNREACH" in text || "EHOSTUNREACH" in text || t is java.net.NoRouteToHostException ->
+                tr("This phone has no route to {0}. Join the same Wi-Fi as the PC.", host.name)
+            t is java.net.SocketTimeoutException || "ETIMEDOUT" in text || "timeout" in text.lowercase() ->
+                tr("{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.", host.name)
+            t is javax.net.ssl.SSLException -> tr("The secure connection to {0} failed.", host.name)
+            else -> null
+        }
+    }
+
     private fun openLink(host: Host) {
         link?.close()
         val name = URLEncoder.encode(Build.MODEL ?: "Android", "UTF-8")
@@ -173,7 +199,13 @@ object Engine {
                     )
                 }
             }
-            override fun onOpen() { handler.post { if (link != null && _status.value.phase != Phase.Pairing) { lostAt = 0; onLinkOpen() } } }
+            override fun onOpen() {
+                handler.post {
+                    if (_status.value.message != null && _status.value.message == linkMessage) _status.value = _status.value.copy(message = null)
+                    linkMessage = null
+                    if (link != null && _status.value.phase != Phase.Pairing) { lostAt = 0; onLinkOpen() }
+                }
+            }
             override fun onClosed() {
                 handler.post {
                     // The PC closes the socket right after need_code: keep the code dialog up.
@@ -184,6 +216,16 @@ object Engine {
                 }
             }
             override fun onMessage(m: JSONObject) { handler.post { handleMessage(m) } }
+            override fun onAttemptFailed(t: Throwable, httpCode: Int?) {
+                lastError = ("${if (host.usb) "USB" else "Wi-Fi"}: ${t.javaClass.simpleName}: ${t.message}" + (httpCode?.let { " (HTTP $it)" } ?: ""))
+                    .replace(Regex("""(\d+\.\d+\.\d+)\.\d+"""), "$1.x")
+                val why = failureReason(host, t, httpCode) ?: return
+                handler.post {
+                    if (link == null || _status.value.phase == Phase.Pairing || _status.value.phase == Phase.Live) return@post
+                    linkMessage = why
+                    _status.value = _status.value.copy(message = why)
+                }
+            }
         }, tls = tls, pin = if (tls) Pairs.pin(host.name) ?: host.fp else null).also { it.start() }
     }
 
@@ -217,7 +259,10 @@ object Engine {
 
     private fun onLinkOpen() {
         java.io.File(app.filesDir, "crash.txt").takeIf { it.exists() }?.let { f ->
-            if (link?.sendText(JSONObject().put("t", "crash").put("v", f.readText().take(16000))) == true) f.delete()
+            if (link?.sendText(JSONObject().put("t", "crash").put("v", f.readText().take(16000))) == true) {
+                // Sent; kept under another name for the phone's own report.
+                f.renameTo(java.io.File(app.filesDir, "last_crash.txt"))
+            }
         }
         _status.value = _status.value.copy(phase = Phase.Live)
         sentCodec = null

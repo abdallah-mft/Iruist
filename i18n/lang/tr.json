@@ -214,5 +214,12 @@
  "Use the same Wi-Fi on both, not a guest network": "İkisinde de aynı Wi-Fi'yi kullanın, misafir ağı değil",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Uygulamada bu bilgisayarın adresini yazın: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "Telefonda ve bilgisayarda VPN'i kapatın",
- "Or plug in a USB cable with USB debugging on": "Ya da USB hata ayıklama açıkken USB kablosu takın"
+ "Or plug in a USB cable with USB debugging on": "Ya da USB hata ayıklama açıkken USB kablosu takın",
+ "{0} turned the connection down ({1}).": "{0} bağlantıyı reddetti ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} bağlantıyı reddetti. Bilgisayarda Iruist açık mı?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "Bu telefonun {0} için yolu yok. Bilgisayarla aynı Wi-Fi'ye bağlanın.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} yanıt vermiyor. Bilgisayardaki Iruist sorarsa telefonlara izin verin ve ikisinin aynı Wi-Fi'de olduğunu kontrol edin.",
+ "The secure connection to {0} failed.": "{0} ile güvenli bağlantı başarısız oldu.",
+ "Scan the QR code on the PC": "Bilgisayardaki QR kodunu tarayın",
+ "Send report": "Rapor gönder"
 }

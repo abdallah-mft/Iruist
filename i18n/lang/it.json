@@ -214,5 +214,12 @@
  "Use the same Wi-Fi on both, not a guest network": "Usa lo stesso Wi-Fi su entrambi, non una rete ospiti",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Nell'app, digita l'indirizzo di questo PC: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "Disattiva la VPN su telefono e PC",
- "Or plug in a USB cable with USB debugging on": "Oppure collega un cavo USB con il debug USB attivo"
+ "Or plug in a USB cable with USB debugging on": "Oppure collega un cavo USB con il debug USB attivo",
+ "{0} turned the connection down ({1}).": "{0} ha rifiutato la connessione ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} ha rifiutato la connessione. Iruist è in esecuzione sul PC?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "Questo telefono non ha un percorso verso {0}. Collegati allo stesso Wi-Fi del PC.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} non risponde. In Iruist sul PC, consenti i telefoni se richiesto, e controlla che siano sullo stesso Wi-Fi.",
+ "The secure connection to {0} failed.": "La connessione sicura a {0} non è riuscita.",
+ "Scan the QR code on the PC": "Scansiona il codice QR sul PC",
+ "Send report": "Invia rapporto"
 }

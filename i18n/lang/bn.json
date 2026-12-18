@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "দুটিতেই একই Wi-Fi ব্যবহার করুন, গেস্ট নেটওয়ার্ক নয়",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "অ্যাপে এই পিসির ঠিকানা লিখুন: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "ফোন ও পিসিতে VPN বন্ধ করুন",
- "Or plug in a USB cable with USB debugging on": "অথবা USB ডিবাগিং চালু রেখে USB কেবল লাগান"
+ "Or plug in a USB cable with USB debugging on": "অথবা USB ডিবাগিং চালু রেখে USB কেবল লাগান",
+ "{0} turned the connection down ({1}).": "{0} সংযোগ প্রত্যাখ্যান করেছে ({1})।",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} সংযোগ প্রত্যাখ্যান করেছে। পিসিতে কি Iruist চলছে?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "এই ফোন থেকে {0}-এ পৌঁছানোর পথ নেই। পিসির একই Wi-Fi-তে যুক্ত হন।",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} সাড়া দিচ্ছে না। পিসির Iruist-এ চাইলে ফোনকে অনুমতি দিন, আর দেখুন দুটো একই Wi-Fi-তে আছে কিনা।",
+ "The secure connection to {0} failed.": "{0}-এর সাথে নিরাপদ সংযোগ ব্যর্থ হয়েছে।",
+ "Scan the QR code on the PC": "পিসিতে দেখানো QR কোড স্ক্যান করুন",
+ "Send report": "রিপোর্ট পাঠান"
 }

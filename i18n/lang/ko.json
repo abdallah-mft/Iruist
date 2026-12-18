@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "둘 다 같은 Wi-Fi를 사용하세요. 게스트 네트워크는 안 됩니다",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "앱에 이 PC의 주소를 입력하세요: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "휴대폰과 PC의 VPN을 끄세요",
- "Or plug in a USB cable with USB debugging on": "또는 USB 디버깅을 켜고 USB 케이블을 연결하세요"
+ "Or plug in a USB cable with USB debugging on": "또는 USB 디버깅을 켜고 USB 케이블을 연결하세요",
+ "{0} turned the connection down ({1}).": "{0}이(가) 연결을 거부했습니다 ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0}이(가) 연결을 거부했습니다. PC에서 Iruist가 실행 중인가요?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "이 휴대폰에서 {0}(으)로 가는 경로가 없습니다. PC와 같은 Wi-Fi에 연결하세요.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0}이(가) 응답하지 않습니다. PC의 Iruist에서 요청하면 휴대폰을 허용하고, 둘 다 같은 Wi-Fi인지 확인하세요.",
+ "The secure connection to {0} failed.": "{0}과(와)의 보안 연결에 실패했습니다.",
+ "Scan the QR code on the PC": "PC의 QR 코드 스캔",
+ "Send report": "보고서 보내기"
 }

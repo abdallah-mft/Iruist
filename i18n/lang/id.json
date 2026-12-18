@@ -210,5 +210,12 @@
  "Use the same Wi-Fi on both, not a guest network": "Gunakan Wi-Fi yang sama di keduanya, bukan jaringan tamu",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "Di aplikasi, ketik alamat PC ini: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "Matikan VPN di ponsel dan PC",
- "Or plug in a USB cable with USB debugging on": "Atau colokkan kabel USB dengan USB debugging aktif"
+ "Or plug in a USB cable with USB debugging on": "Atau colokkan kabel USB dengan USB debugging aktif",
+ "{0} turned the connection down ({1}).": "{0} menolak koneksi ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} menolak koneksi. Apakah Iruist berjalan di PC?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "Ponsel ini tidak punya rute ke {0}. Sambungkan ke Wi-Fi yang sama dengan PC.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} tidak menjawab. Di Iruist pada PC, izinkan ponsel jika diminta, dan pastikan keduanya di Wi-Fi yang sama.",
+ "The secure connection to {0} failed.": "Koneksi aman ke {0} gagal.",
+ "Scan the QR code on the PC": "Pindai kode QR di PC",
+ "Send report": "Kirim laporan"
 }

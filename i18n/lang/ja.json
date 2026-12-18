@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "両方で同じ Wi-Fi を使い、ゲストネットワークは避けてください",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "アプリでこの PC のアドレスを入力: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "スマホと PC の VPN をオフにする",
- "Or plug in a USB cable with USB debugging on": "または USB デバッグをオンにして USB ケーブルでつなぐ"
+ "Or plug in a USB cable with USB debugging on": "または USB デバッグをオンにして USB ケーブルでつなぐ",
+ "{0} turned the connection down ({1}).": "{0} が接続を拒否しました ({1})。",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} が接続を拒否しました。PC で Iruist は起動していますか？",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "このスマホから {0} への経路がありません。PC と同じ Wi-Fi に接続してください。",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} から応答がありません。PC の Iruist で求められたらスマホを許可し、両方が同じ Wi-Fi か確認してください。",
+ "The secure connection to {0} failed.": "{0} との安全な接続に失敗しました。",
+ "Scan the QR code on the PC": "PC の QR コードをスキャン",
+ "Send report": "レポートを送信"
 }

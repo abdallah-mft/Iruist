@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "روی هر دو از همان Wi-Fi استفاده کنید، نه شبکه‌ی مهمان",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "در برنامه، نشانی این رایانه را بنویسید: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "VPN را روی گوشی و رایانه خاموش کنید",
- "Or plug in a USB cable with USB debugging on": "یا کابل USB را با اشکال‌زدایی USB روشن وصل کنید"
+ "Or plug in a USB cable with USB debugging on": "یا کابل USB را با اشکال‌زدایی USB روشن وصل کنید",
+ "{0} turned the connection down ({1}).": "{0} اتصال را رد کرد ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} اتصال را رد کرد. آیا Iruist روی رایانه در حال اجراست؟",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "این گوشی راهی به {0} ندارد. به همان Wi-Fi رایانه وصل شوید.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} پاسخ نمی‌دهد. در Iruist روی رایانه، اگر پرسید به گوشی‌ها اجازه دهید و مطمئن شوید هر دو روی یک Wi-Fi هستند.",
+ "The secure connection to {0} failed.": "اتصال امن به {0} ناموفق بود.",
+ "Scan the QR code on the PC": "کد QR روی رایانه را اسکن کنید",
+ "Send report": "ارسال گزارش"
 }

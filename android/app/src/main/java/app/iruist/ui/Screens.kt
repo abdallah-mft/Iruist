@@ -137,6 +137,11 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 style = T.body2.copy(color = C.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
                 modifier = Modifier.clickable { openSite() }.padding(vertical = 6.dp),
             )
+            Text(
+                tr("Send report"),
+                style = T.body2.copy(color = C.muted, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                modifier = Modifier.clickable { app.iruist.Report.share(ctx) }.padding(vertical = 6.dp),
+            )
             if (!hasCamera) {
                 Spacer(Modifier.height(24.dp))
                 Button(tr("Allow camera and microphone"), primary = true, onClick = onGrant)

@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "Используйте одну сеть Wi-Fi на обоих, не гостевую",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "В приложении введите адрес этого ПК: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "Отключите VPN на телефоне и ПК",
- "Or plug in a USB cable with USB debugging on": "Или подключите USB-кабель с включённой отладкой по USB"
+ "Or plug in a USB cable with USB debugging on": "Или подключите USB-кабель с включённой отладкой по USB",
+ "{0} turned the connection down ({1}).": "{0} отклонил подключение ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} отклонил подключение. Iruist запущен на ПК?",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "У этого телефона нет пути к {0}. Подключитесь к той же сети Wi-Fi, что и ПК.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} не отвечает. В Iruist на ПК разрешите телефоны, если он спросит, и проверьте, что оба в одной сети Wi-Fi.",
+ "The secure connection to {0} failed.": "Не удалось защищённое подключение к {0}.",
+ "Scan the QR code on the PC": "Отсканируйте QR-код на ПК",
+ "Send report": "Отправить отчёт"
 }

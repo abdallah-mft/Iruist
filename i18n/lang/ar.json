@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "استخدم شبكة Wi-Fi نفسها على الجهازين، وليس شبكة ضيوف",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "في التطبيق، اكتب عنوان هذا الحاسوب: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "أوقف VPN على الهاتف والحاسوب",
- "Or plug in a USB cable with USB debugging on": "أو صِل كابل USB مع تفعيل تصحيح USB"
+ "Or plug in a USB cable with USB debugging on": "أو صِل كابل USB مع تفعيل تصحيح USB",
+ "{0} turned the connection down ({1}).": "رفض {0} الاتصال ({1}).",
+ "{0} refused the connection. Is Iruist running on the PC?": "رفض {0} الاتصال. هل Iruist يعمل على الحاسوب؟",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "لا يوجد مسار من هذا الهاتف إلى {0}. اتصل بشبكة Wi-Fi نفسها التي على الحاسوب.",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} لا يستجيب. في Iruist على الحاسوب، اسمح للهواتف إن طُلب منك، وتأكد أن الجهازين على شبكة Wi-Fi نفسها.",
+ "The secure connection to {0} failed.": "فشل الاتصال الآمن بـ {0}.",
+ "Scan the QR code on the PC": "امسح رمز QR الظاهر على الحاسوب",
+ "Send report": "إرسال تقرير"
 }

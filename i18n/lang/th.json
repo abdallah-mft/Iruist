@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "ใช้ Wi-Fi เดียวกันทั้งสองเครื่อง ไม่ใช่เครือข่ายแขก",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "ในแอป พิมพ์ที่อยู่ของพีซีนี้: <b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "ปิด VPN ในโทรศัพท์และพีซี",
- "Or plug in a USB cable with USB debugging on": "หรือเสียบสาย USB โดยเปิดการแก้ไขข้อบกพร่อง USB"
+ "Or plug in a USB cable with USB debugging on": "หรือเสียบสาย USB โดยเปิดการแก้ไขข้อบกพร่อง USB",
+ "{0} turned the connection down ({1}).": "{0} ปฏิเสธการเชื่อมต่อ ({1})",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} ปฏิเสธการเชื่อมต่อ Iruist เปิดอยู่บนพีซีหรือไม่",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "โทรศัพท์นี้ไปถึง {0} ไม่ได้ ให้เชื่อมต่อ Wi-Fi เดียวกับพีซี",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} ไม่ตอบสนอง ใน Iruist บนพีซี ให้อนุญาตโทรศัพท์หากถูกถาม และตรวจว่าทั้งสองอยู่ใน Wi-Fi เดียวกัน",
+ "The secure connection to {0} failed.": "การเชื่อมต่อที่ปลอดภัยกับ {0} ล้มเหลว",
+ "Scan the QR code on the PC": "สแกนคิวอาร์โค้ดบนพีซี",
+ "Send report": "ส่งรายงาน"
 }

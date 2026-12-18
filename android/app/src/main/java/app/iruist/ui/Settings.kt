@@ -228,7 +228,11 @@ fun SettingsPanel(state: JSONObject, caps: JSONObject?, onClose: () -> Unit) {
                 SwitchRow("Auto black screen after 30 s", autoDim) { autoDim = it; prefs.edit().putBoolean("autoDim", it).apply() }
                 SegmentRow("Theme", listOf("system" to "Auto", "dark" to "Dark", "light" to "Light"), Theme.choice) { Theme.set(it) }
                 Spacer(Modifier.height(8.dp))
-                Button("Disconnect", icon = Ic.power) { Engine.disconnect() }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button("Disconnect", icon = Ic.power) { Engine.disconnect() }
+                    Button("Send report") { app.iruist.Report.share(ctx) }
+                }
             }
         }
     }

@@ -217,5 +217,12 @@
  "Use the same Wi-Fi on both, not a guest network": "两台设备使用同一个 Wi-Fi，不要用访客网络",
  "In the app, type this PC's address: <b id=\"ips\" class=\"mono\"></b>": "在应用中输入这台电脑的地址：<b id=\"ips\" class=\"mono\"></b>",
  "Turn off VPN on the phone and the PC": "关闭手机和电脑上的 VPN",
- "Or plug in a USB cable with USB debugging on": "或者开启 USB 调试后插上 USB 线"
+ "Or plug in a USB cable with USB debugging on": "或者开启 USB 调试后插上 USB 线",
+ "{0} turned the connection down ({1}).": "{0} 拒绝了连接 ({1})。",
+ "{0} refused the connection. Is Iruist running on the PC?": "{0} 拒绝了连接。电脑上的 Iruist 在运行吗？",
+ "This phone has no route to {0}. Join the same Wi-Fi as the PC.": "这部手机无法连到 {0}。请连接与电脑相同的 Wi-Fi。",
+ "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} 没有响应。如果电脑上的 Iruist 询问，请允许手机，并确认两者在同一个 Wi-Fi。",
+ "The secure connection to {0} failed.": "与 {0} 的安全连接失败。",
+ "Scan the QR code on the PC": "扫描电脑上的二维码",
+ "Send report": "发送报告"
 }

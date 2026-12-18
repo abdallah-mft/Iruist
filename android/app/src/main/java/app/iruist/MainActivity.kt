@@ -35,6 +35,10 @@ class MainActivity : ComponentActivity() {
         hasCamera.value = granted(Manifest.permission.CAMERA)
     }
 
+    private val qrScan = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r ->
+        r.contents?.let { PairLink.offer(android.net.Uri.parse(it), scanned = true) }
+    }
+
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) {}
         override fun onDisplayRemoved(id: Int) {}
@@ -52,6 +56,20 @@ class MainActivity : ComponentActivity() {
             prev?.uncaughtException(t, ex)
         }
         Engine.init(this)
+        val scanner = {
+            qrScan.launch(com.journeyapps.barcodescanner.ScanOptions()
+                .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                .setPrompt(tr("Scan the QR code on the PC"))
+                .setBeepEnabled(false)
+                .setOrientationLocked(false))
+        }
+        PairLink.fallbackScanner = scanner
+        // Let go of this activity when it goes, so the scanner hook never holds a dead one.
+        lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+            override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                if (PairLink.fallbackScanner === scanner) PairLink.fallbackScanner = null
+            }
+        })
         app.iruist.ui.Theme.init(this)
         app.iruist.ui.Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         discovery = Discovery(this)
@@ -79,6 +97,7 @@ class MainActivity : ComponentActivity() {
             // after the PC was found, e.g. a one-time grant on launch).
             kotlinx.coroutines.flow.combine(discovery.hosts, androidx.compose.runtime.snapshotFlow { hasCamera.value }) { h, cam -> h to cam }
                 .collectLatest { (hosts, cam) ->
+                Engine.lastHosts = hosts
                 if (!cam || Engine.userStopped) return@collectLatest
                 val usb = hosts.firstOrNull { it.usb }
                 val current = Engine.status.value

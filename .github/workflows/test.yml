@@ -143,16 +143,24 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
 
   android:
-    name: Phone app on Android ${{ matrix.api }}
+    name: Phone app on Android ${{ matrix.api }} ${{ matrix.target == 'default' && '(no Google)' || '' }}
     needs: android-build
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # Android 10 (oldest supported), 12, 13, 14, 15.
+        # Android 10 (oldest supported), 12, 13, 14, 15, and 14 without Google Play
+        # services, like Huawei phones.
         api: [29, 31, 33, 34, 35]
+        target: [google_apis]
+        include:
+          - api: 34
+            target: default
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
       - uses: actions/download-artifact@v4
         with:
           name: apk
@@ -161,41 +169,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Start the app, open a pairing link, look for crashes
+      - name: Start, scan, report, pairing link, Arabic; fail on any crash
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.target }}
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: |
-            adb shell settings put secure immersive_mode_confirmations confirmed
-            adb install -r app-release.apk
-            adb shell pm grant app.iruist android.permission.CAMERA
-            adb shell pm grant app.iruist android.permission.RECORD_AUDIO
-            adb logcat -c
-            adb shell am start -W -n app.iruist/.MainActivity
-            sleep 15
-            adb shell pidof app.iruist
-            adb exec-out screencap -p > start.png
-            adb shell am start -W -a android.intent.action.VIEW -d "'iruist://pair?n=Test&h=10.0.2.2&p=47824&fp=0000000000000000000000000000000000000000000000000000000000000000&c=123456'"
-            sleep 8
-            adb shell pidof app.iruist
-            adb exec-out screencap -p > pair.png
-            adb shell cmd locale set-app-locales app.iruist --locales ar || true
-            adb shell am force-stop app.iruist
-            adb shell am start -W -n app.iruist/.MainActivity
-            sleep 10
-            adb shell pidof app.iruist
-            adb exec-out screencap -p > arabic.png
-            adb logcat -d -b crash > crash.txt
-            cat crash.txt
-            test ! -s crash.txt
+          script: sh .github/scripts/android-smoke.sh app-release.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-${{ matrix.api }}
+          name: android-${{ matrix.api }}-${{ matrix.target }}
           path: |
             *.png
             crash.txt

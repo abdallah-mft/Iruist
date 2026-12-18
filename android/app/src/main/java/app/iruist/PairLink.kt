@@ -52,12 +52,27 @@ object PairLink {
     }
 
     /** Google's code scanner (no camera permission, runs in Play services). */
+    /** Opens the open-source scanner; set by the activity, which owns the result callback. */
+    var fallbackScanner: (() -> Unit)? = null
+
+    /**
+     * Google's scanner when Play services are there (no camera permission, nothing to bundle);
+     * the open-source one otherwise, or when Google's fails to start.
+     */
     fun scan(ctx: Context, onResult: (Boolean) -> Unit) {
+        val gms = runCatching {
+            com.google.android.gms.common.GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) ==
+                com.google.android.gms.common.ConnectionResult.SUCCESS
+        }.getOrDefault(false)
+        if (!gms) {
+            fallbackScanner?.invoke()
+            return
+        }
         val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
             .build()
         com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx, options).startScan()
             .addOnSuccessListener { b -> onResult(offer(b.rawValue?.let(Uri::parse), scanned = true)) }
-            .addOnFailureListener { onResult(false) }
+            .addOnFailureListener { fallbackScanner?.invoke() ?: onResult(false) }
     }
 }

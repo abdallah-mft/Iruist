@@ -39,6 +39,8 @@ class Link(
         fun onMessage(m: JSONObject)
         /** The PC presented a different key than the one we paired with. */
         fun onPinMismatch() {}
+        /** One connection attempt failed: why, for the person looking at the phone. */
+        fun onAttemptFailed(t: Throwable, httpCode: Int?) {}
     }
 
     /** SHA-256 of the PC's public key seen in the last TLS handshake. */
@@ -127,7 +129,10 @@ class Link(
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(gen)
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(gen)
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (gen == generation && !pinMismatch) listener.onAttemptFailed(t, response?.code)
+                lost(gen)
+            }
         })
     }
 
