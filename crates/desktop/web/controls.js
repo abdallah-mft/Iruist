@@ -225,6 +225,7 @@ const ICON_PATHS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
+  bug: '<rect x="7.5" y="7.5" width="9" height="12" rx="4.5"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0"/><path d="M4 12h3.5M16.5 12H20M5 7.5l2.5 2M19 7.5l-2.5 2M5 18l2.5-2M19 18l-2.5-2"/>',
   download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4.5 19.5h15"/>',
   pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="16" cy="14.5" r="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -513,7 +514,8 @@ export function buildPanel(root, send, { role, raw = () => {} }) {
       toggle('__autostart', 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Version'), verText),
       h('div', { class: 'row btns' }, checkBtn),
-      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('folder'), 'Open logs')),
+      h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('folder'), 'Open logs'),
+        h('button', { type: 'button', class: 'btn', title: 'Opens a GitHub issue with the version and the end of the log filled in. Addresses and names are masked, and you check it before sending', onclick: () => { try { window.ipc.postMessage('report'); } catch {} } }, icon('bug'), 'Report a problem')),
       h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com'),
       );
       g.classList.add('pc');

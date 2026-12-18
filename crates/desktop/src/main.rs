@@ -10,6 +10,7 @@ mod hub;
 mod pair;
 mod mfdec;
 mod render;
+mod report;
 mod usb;
 mod update;
 mod vcam;
