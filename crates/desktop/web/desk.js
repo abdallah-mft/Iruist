@@ -76,10 +76,30 @@ function onText(m) {
       panel.setOutputs(m.v.outputs);
       panel.setPair(m.v.pair);
       $('#camsetup').hidden = m.v.camReady !== false;
+      setUpdate(m.v.update);
       $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
       $('#pairline').hidden = !(m.v.pair && m.v.pair.required);
       break;
   }
+}
+
+// Newer release on GitHub: one button that downloads, verifies and installs it.
+function setUpdate(u) {
+  const b = $('#upd');
+  b.hidden = !u;
+  if (!u) return;
+  const label = {
+    available: u.portable ? `Get ${u.version}` : `Update to ${u.version}`,
+    downloading: 'Downloading update',
+    installing: 'Installing update',
+    failed: 'Retry update',
+  }[u.state] || `Update to ${u.version}`;
+  b.replaceChildren(icon('download'), label);
+  b.disabled = u.state === 'downloading' || u.state === 'installing';
+  b.title = u.state === 'failed' ? u.error
+    : u.portable ? 'Opens the download page for the new version'
+    : `Iruist ${u.version} is out. Downloads it, checks it and installs it (one admin prompt). Iruist restarts by itself`;
+  b.onclick = () => conn.send({ t: 'update' });
 }
 
 function setStatus(el, text, kind) {

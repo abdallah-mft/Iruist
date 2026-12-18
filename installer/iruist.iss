@@ -54,6 +54,8 @@ Filename: "{app}\softcam_installer.exe"; Parameters: "register ""{app}\softcam.d
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Iruist"""; Flags: runhidden waituntilterminated
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Iruist"" dir=in action=allow program=""{app}\iruist.exe"" profile=private,domain"; Flags: runhidden waituntilterminated
 Filename: "{app}\iruist.exe"; Description: "Start Iruist"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; In-app updates install silently: start the new version straight away.
+Filename: "{app}\iruist.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im iruist.exe"; Flags: runhidden; RunOnceId: "StopApp"

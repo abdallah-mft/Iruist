@@ -203,6 +203,7 @@ impl Hub {
             });
         }
         tokio::spawn(stats_loop(hub.clone()));
+        tokio::spawn(update_loop(hub.clone()));
         hub
     }
 
@@ -393,12 +394,29 @@ impl Hub {
             "outputs": audio::find_device_names(),
             "vcam": self.shared.stats.lock().unwrap().vcam,
             "camReady": crate::vcam::camera_registered(),
+            "version": env!("CARGO_PKG_VERSION"),
+            "update": crate::update::info(),
             "pair": {
                 "code": self.pairing.code(),
                 "required": self.pairing.required(),
                 "count": self.pairing.count(),
             },
         })
+    }
+}
+
+/// Look for a newer release shortly after start, then twice a day.
+/// IRUIST_NO_UPDATE_CHECK=1 turns it off.
+async fn update_loop(hub: Arc<Hub>) {
+    if std::env::var_os("IRUIST_NO_UPDATE_CHECK").is_some() {
+        return;
+    }
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    loop {
+        if tokio::task::spawn_blocking(crate::update::check).await.unwrap_or(false) {
+            hub.send_info();
+        }
+        tokio::time::sleep(Duration::from_secs(12 * 3600)).await;
     }
 }
 
@@ -784,6 +802,11 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                             Some("pairRequired") => {
                                 hub.pairing.set_required(m.get("on").and_then(Value::as_bool).unwrap_or(true));
                                 hub.send_info();
+                                continue;
+                            }
+                            Some("update") => {
+                                let h = hub.clone();
+                                tokio::task::spawn_blocking(move || crate::update::install(&|| h.send_info()));
                                 continue;
                             }
                             Some("forgetPhones") => {

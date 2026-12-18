@@ -54,4 +54,7 @@ $env:IRUIST_VERSION = $version
 & $iscc /Q (Join-Path $root 'installer\iruist.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
 Copy-Item Iruist.apk (Join-Path $root 'dist\Iruist.apk')
-Write-Host "Built dist\Iruist-Setup-$version.exe, dist\Iruist-$version-portable.zip, dist\Iruist.apk"
+# Checksums: the in-app updater only runs an installer listed here.
+$sums = Get-ChildItem (Join-Path $root 'dist') -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" }
+[IO.File]::WriteAllText((Join-Path $root 'dist\SHA256SUMS.txt'), ($sums -join "`n") + "`n")
+Write-Host "Built dist\Iruist-Setup-$version.exe, dist\Iruist-$version-portable.zip, dist\Iruist.apk, dist\SHA256SUMS.txt"

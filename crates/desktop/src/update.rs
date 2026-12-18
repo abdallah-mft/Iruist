@@ -1,0 +1,218 @@
+//! Update check against the GitHub releases of Iruist.
+//!
+//! Downloads go through the curl.exe that ships with Windows 10 1803 and later, so the
+//! app needs no HTTP client of its own. The installer is only run when its SHA-256 matches
+//! the SHA256SUMS.txt published with the same release.
+
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
+
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+const API: &str = "https://api.github.com/repos/abdallah-mft/Iruist/releases/latest";
+pub const PAGE: &str = "https://github.com/abdallah-mft/Iruist/releases/latest";
+const NO_WINDOW: u32 = 0x0800_0000;
+
+#[derive(Clone)]
+struct Update {
+    version: String,
+    setup: String,
+    sums: Option<String>,
+    /// available, downloading, installing or failed
+    state: &'static str,
+    error: String,
+}
+
+static FOUND: Mutex<Option<Update>> = Mutex::new(None);
+
+fn curl(args: &[&str]) -> Option<Vec<u8>> {
+    let out = Command::new("curl.exe")
+        .args(["-fsSL", "-A", "Iruist-updater", "--retry", "2"])
+        .args(args)
+        .creation_flags(NO_WINDOW)
+        .output()
+        .ok()?;
+    out.status.success().then_some(out.stdout)
+}
+
+fn parse(v: &str) -> Vec<u64> {
+    v.trim().trim_start_matches('v').split(['.', '-', '+']).take(3).map(|p| p.parse().unwrap_or(0)).collect()
+}
+
+/// True when version `a` is newer than `b` (major.minor.patch, numeric).
+pub fn newer(a: &str, b: &str) -> bool {
+    parse(a) > parse(b)
+}
+
+fn portable() -> bool {
+    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("portable.txt").exists())).unwrap_or(false)
+}
+
+/// Ask GitHub for the latest release. Returns true when a newer one was found.
+pub fn check() -> bool {
+    check_from(env!("CARGO_PKG_VERSION"))
+}
+
+fn check_from(current: &str) -> bool {
+    let Some(body) = curl(&["--max-time", "20", "-H", "Accept: application/vnd.github+json", API]) else {
+        tracing::info!("update check: GitHub not reachable");
+        return false;
+    };
+    let Ok(r) = serde_json::from_slice::<Value>(&body) else { return false };
+    let Some(tag) = r["tag_name"].as_str() else { return false };
+    if !newer(tag, current) {
+        tracing::info!("update check: {current} is current (latest {tag})");
+        return false;
+    }
+    let assets = r["assets"].as_array().cloned().unwrap_or_default();
+    let find = |want: &dyn Fn(&str) -> bool| {
+        assets
+            .iter()
+            .find(|a| a["name"].as_str().is_some_and(want))
+            .and_then(|a| a["browser_download_url"].as_str())
+            .map(String::from)
+    };
+    let Some(setup) = find(&|n| n.starts_with("Iruist-Setup-") && n.ends_with(".exe")) else { return false };
+    let sums = find(&|n| n == "SHA256SUMS.txt");
+    let version = tag.trim_start_matches('v').to_string();
+    tracing::info!("update check: {version} available");
+    let mut f = FOUND.lock().unwrap();
+    // Keep a running download's state when the periodic check finds the same release.
+    if f.as_ref().is_some_and(|u| u.version == version) {
+        return true;
+    }
+    *f = Some(Update { version, setup, sums, state: "available", error: String::new() });
+    true
+}
+
+/// What the panel shows: null when up to date.
+pub fn info() -> Value {
+    match &*FOUND.lock().unwrap() {
+        Some(u) => json!({
+            "version": u.version,
+            "state": u.state,
+            "error": u.error,
+            "portable": portable(),
+            "page": PAGE,
+        }),
+        None => Value::Null,
+    }
+}
+
+fn set_state(state: &'static str, error: &str) {
+    if let Some(u) = FOUND.lock().unwrap().as_mut() {
+        u.state = state;
+        u.error = error.to_string();
+    }
+}
+
+fn sha256_file(p: &Path) -> Option<String> {
+    let bytes = std::fs::read(p).ok()?;
+    Some(Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn open_url(url: &str) {
+    let _ = Command::new("explorer.exe").arg(url).spawn();
+}
+
+/// Download, verify and start the installer. Blocking: run off the async runtime.
+/// `changed` is called after every state change so the panel can redraw.
+pub fn install(changed: &dyn Fn()) {
+    let Some(u) = FOUND.lock().unwrap().clone() else { return };
+    if u.state == "downloading" || u.state == "installing" {
+        return;
+    }
+    // A portable copy is not installed anywhere: send the user to the download page.
+    if portable() {
+        open_url(PAGE);
+        return;
+    }
+    set_state("downloading", "");
+    changed();
+    match fetch_verified(&u) {
+        Ok(path) => {
+            set_state("installing", "");
+            changed();
+            if let Err(e) = run_installer(&path) {
+                set_state("failed", &e);
+                changed();
+            }
+            // On success the installer closes this app and starts the new version.
+        }
+        Err(e) => {
+            tracing::warn!("update failed: {e}");
+            set_state("failed", &e);
+            changed();
+        }
+    }
+}
+
+fn fetch_verified(u: &Update) -> Result<PathBuf, String> {
+    let name = u.setup.rsplit('/').next().unwrap_or("Iruist-Setup.exe").to_string();
+    let sums_url = u.sums.as_deref().ok_or("The release has no checksum file")?;
+    let sums = curl(&["--max-time", "30", sums_url]).ok_or("Could not download the checksum file")?;
+    let sums = String::from_utf8_lossy(&sums);
+    let want = sums
+        .lines()
+        .find_map(|l| {
+            let mut it = l.split_whitespace();
+            let (h, f) = (it.next()?, it.next()?);
+            (f.trim_start_matches('*') == name).then(|| h.to_ascii_lowercase())
+        })
+        .ok_or("The checksum file does not list the installer")?;
+
+    let path = std::env::temp_dir().join(&name);
+    let _ = std::fs::remove_file(&path);
+    let p = path.to_string_lossy().to_string();
+    curl(&["--max-time", "900", "-o", &p, &u.setup]).ok_or("Download failed. Check the internet connection")?;
+    let got = sha256_file(&path).ok_or("Could not read the download")?;
+    if got != want {
+        let _ = std::fs::remove_file(&path);
+        return Err("The download is damaged (checksum mismatch)".into());
+    }
+    tracing::info!("update: {name} downloaded and verified");
+    Ok(path)
+}
+
+fn run_installer(path: &Path) -> Result<(), String> {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::{HSTRING, w};
+    // Silent install with a progress window; the installer closes Iruist and starts it again.
+    let args = HSTRING::from("/SILENT /SUPPRESSMSGBOXES /NORESTART");
+    let r = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(path.as_os_str()), &args, None, SW_SHOWNORMAL) };
+    if (r.0 as isize) <= 32 {
+        return Err("The installer did not start (administrator permission refused?)".into());
+    }
+    tracing::info!("update: installer started");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Network test against the real latest release: cargo test update -- --ignored
+    #[test]
+    #[ignore]
+    fn download_and_verify_latest() {
+        assert!(check_from("0.0.1"));
+        let u = FOUND.lock().unwrap().clone().unwrap();
+        let path = fetch_verified(&u).expect("download and checksum");
+        assert!(std::fs::metadata(&path).unwrap().len() > 1_000_000);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn versions() {
+        assert!(newer("v0.1.1", "0.1.0"));
+        assert!(newer("0.2.0", "0.1.9"));
+        assert!(newer("1.0.0", "0.10.0"));
+        assert!(newer("0.10.0", "0.9.0"));
+        assert!(!newer("v0.1.0", "0.1.0"));
+        assert!(!newer("0.0.9", "0.1.0"));
+    }
+}

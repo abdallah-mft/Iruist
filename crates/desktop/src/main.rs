@@ -11,6 +11,7 @@ mod pair;
 mod mfdec;
 mod render;
 mod usb;
+mod update;
 mod vcam;
 mod video;
 

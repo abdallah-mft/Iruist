@@ -225,6 +225,7 @@ const ICON_PATHS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   reset: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>',
+  download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4.5 19.5h15"/>',
   pip: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="16" cy="14.5" r="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   mark: '<rect x="3" y="3" width="18" height="18" rx="4.5"/><circle cx="11" cy="13" r="4"/><circle cx="17.5" cy="6.5" r="0.6" fill="currentColor"/>',

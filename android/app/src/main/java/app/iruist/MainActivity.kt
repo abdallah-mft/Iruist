@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
             IruistApp(hosts, hasCamera.value, ::requestPermissions, ::connect)
         }
 
+        lifecycleScope.launch { Updates.check(applicationContext) }
+
         // Auto-connect: USB launch from the PC, or the PC used last time.
         lifecycleScope.launch {
             // Re-run when the PC list changes AND when camera permission arrives (it can come
