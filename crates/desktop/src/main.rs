@@ -120,6 +120,13 @@ fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let headless = args.iter().any(|a| a == "--headless");
     init_logging(headless);
+    // WebView2 keeps its profile next to the exe by default, and Program Files is read-only for
+    // the user: put it with the rest of our data. Set before the first webview is created.
+    if std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+        // SAFETY: set before the runtime and any webview start; nothing else reads the environment
+        // concurrently at this point.
+        unsafe { std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", crate::data_dir().join("WebView2")) };
+    }
     let rt = tokio::runtime::Runtime::new()?;
     if headless {
         return rt.block_on(serve(args, true));
@@ -136,7 +143,16 @@ fn main() -> anyhow::Result<()> {
     });
     // Started with Windows: stay in the tray until opened.
     let hidden = std::env::args().any(|a| a == "--tray");
-    gui::run(format!("http://127.0.0.1:{HTTP_PORT}"), instance, hidden)
+    let r = gui::run(format!("http://127.0.0.1:{HTTP_PORT}"), instance, hidden);
+    // A window app has no console: say why it could not start instead of vanishing.
+    if let Err(e) = &r {
+        tracing::error!("could not start: {e:#}");
+        use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+        use windows::core::{HSTRING, w};
+        let text = HSTRING::from(format!("Iruist could not start.\n\n{e:#}\n\nThe log is in {}", data_dir().display()));
+        unsafe { MessageBoxW(None, &text, w!("Iruist"), MB_OK | MB_ICONERROR) };
+    }
+    r
 }
 
 /// Console when headless or debug; otherwise a log file next to the settings.
