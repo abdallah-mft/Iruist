@@ -71,7 +71,6 @@ function onText(m) {
     case 'stats': renderStats(m.v); break;
     case 'resync': video.reset(); break;
     case 'info':
-      $('#url').textContent = (m.v.urls || [])[0] || '';
       $('#qr').src = '/qr.svg?' + Date.now();
       panel.setOutputs(m.v.outputs);
       panel.setPair(m.v.pair);
@@ -80,6 +79,7 @@ function onText(m) {
       panel.setVersion(m.v.version, m.v.updateCheck, m.v.update);
       $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
       $('#pairline').hidden = !(m.v.pair && m.v.pair.required);
+      $('#qrbox').hidden = !(m.v.pair && m.v.pair.required);
       break;
   }
 }

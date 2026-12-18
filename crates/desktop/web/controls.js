@@ -1,4 +1,4 @@
-// Shared by phone.js and desk.js: connection, ePTZ math, drawing, control panel.
+// Shared by desk.js and bubble.js: connection, ePTZ math, drawing, control panel.
 
 export const MAX_ZOOM = 8;
 

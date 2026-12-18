@@ -24,7 +24,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::render::{View, parse_rotation};
 use crate::video::{self, VideoIn};
-use crate::{HTTP_PORT, HTTPS_PORT, audio};
+use crate::audio;
 
 #[derive(Clone, Debug)]
 pub enum Out {
@@ -384,11 +384,23 @@ impl Hub {
         let _ = self.desks.send(Out::Text(json!({"t": "info", "v": self.info()}).to_string()));
     }
 
+    /// Link for the phone app's Scan button and the phone camera: where this PC is, its TLS key
+    /// (so the phone pins the right PC from the first contact) and the one-time pairing code.
+    pub fn pair_link(&self) -> String {
+        let ips: Vec<String> = self.ips.lock().unwrap().iter().map(|ip| ip.to_string()).collect();
+        let name = hostname::get().ok().and_then(|h| h.into_string().ok()).unwrap_or_else(|| "PC".into());
+        format!(
+            "iruist://pair?n={}&h={}&p={}&fp={}&c={}",
+            crate::report::encode(&name),
+            ips.join(","),
+            crate::APP_TLS_PORT,
+            self.fp.lock().unwrap(),
+            self.pairing.code(),
+        )
+    }
+
     fn info(&self) -> Value {
-        let urls: Vec<String> = self.ips.lock().unwrap().iter().map(|ip| format!("https://{ip}:{HTTPS_PORT}/")).collect();
         json!({
-            "urls": urls,
-            "usb": format!("http://localhost:{HTTP_PORT}/"),
             "out": [self.out.0, self.out.1],
             "audio": self.audio.lock().unwrap().as_ref().map(|a| a.device.clone()),
             "outputs": audio::find_device_names(),
@@ -492,15 +504,12 @@ pub fn router(hub: Arc<Hub>) -> Router {
         };
     }
     Router::new()
-        .route("/", asset!("../web/phone.html", "text/html; charset=utf-8"))
         .route("/desk", get(desk_page))
         .route("/bubble", get(bubble_page))
         .route("/bubble.js", asset!("../web/bubble.js", "text/javascript"))
         .route("/app.css", asset!("../web/app.css", "text/css"))
         .route("/controls.js", asset!("../web/controls.js", "text/javascript"))
-        .route("/phone.js", asset!("../web/phone.js", "text/javascript"))
         .route("/desk.js", asset!("../web/desk.js", "text/javascript"))
-        .route("/manifest.json", asset!("../web/manifest.json", "application/manifest+json"))
         .route("/fonts/kalam-bold.ttf", static_bytes!("../web/fonts/kalam-bold.ttf", "font/ttf"))
         .route("/fonts/jetbrains-mono.ttf", static_bytes!("../web/fonts/jetbrains-mono.ttf", "font/ttf"))
         .route("/logo.png", static_bytes!("../web/logo.png", "image/png"))
@@ -575,14 +584,12 @@ pub fn phone_router(hub: Arc<Hub>) -> Router {
         .with_state(hub)
 }
 
-async fn qr_svg(State(hub): State<Arc<Hub>>) -> Response {
-    let url = hub
-        .ips
-        .lock()
-        .unwrap()
-        .first()
-        .map(|ip| format!("https://{ip}:{HTTPS_PORT}/"))
-        .unwrap_or_default();
+async fn qr_svg(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, State(hub): State<Arc<Hub>>) -> Response {
+    // Carries the pairing code: this PC only.
+    if !local_request(&addr, &headers) {
+        return axum::http::StatusCode::FORBIDDEN.into_response();
+    }
+    let url = hub.pair_link();
     let svg = qrcode::QrCode::new(url.as_bytes())
         .map(|c| {
             c.render::<qrcode::render::svg::Color>()

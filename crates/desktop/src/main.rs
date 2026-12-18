@@ -21,7 +21,6 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 
-pub const HTTPS_PORT: u16 = 47820;
 pub const HTTP_PORT: u16 = 47821;
 /// Native app port: phone role only, plain WebSocket.
 pub const APP_PORT: u16 = 47822;
@@ -188,17 +187,17 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     let ips = lan_ips();
     let hub = hub::Hub::start(out, data_dir(), ips.clone());
     let app = hub::router(hub.clone());
-    usb::spawn();
+    // IRUIST_NO_USB=1: Wi-Fi only (testing pairing with a phone that is plugged in).
+    if std::env::var_os("IRUIST_NO_USB").is_none() {
+        usb::spawn();
+    }
 
     let (cert, key, fp) = load_or_create_cert(&ips)?;
     *hub.fp.lock().unwrap() = fp.clone();
     let tls = axum_server::tls_rustls::RustlsConfig::from_pem(cert, key).await?;
 
-    let https: SocketAddr = ([0, 0, 0, 0], HTTPS_PORT).into();
     let http: SocketAddr = ([127, 0, 0, 1], HTTP_PORT).into();
-    let a1 = app.clone().into_make_service_with_connect_info::<SocketAddr>();
     let a2 = app.into_make_service_with_connect_info::<SocketAddr>();
-    let s1 = tokio::spawn(axum_server::bind_rustls(https, tls.clone()).serve(a1));
     let s2 = tokio::spawn(axum_server::bind(http).serve(a2));
     let a3 = hub::phone_router(hub.clone()).into_make_service_with_connect_info::<SocketAddr>();
     // Plain WebSocket only on loopback: the USB (adb reverse) tunnel. Wi-Fi phones use TLS.
@@ -221,27 +220,12 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     }
 
     if console {
-    println!("\n  Iruist is running.\n");
-    for ip in &ips {
-        println!("  Phone (Wi-Fi):  https://{ip}:{HTTPS_PORT}/");
-    }
-    println!("  Phone (USB):    plug in with USB debugging on; Chrome opens automatically");
-    println!("  Desktop panel:  http://127.0.0.1:{HTTP_PORT}/desk\n");
-    if let Some(ip) = ips.first() {
-        let url = format!("https://{ip}:{HTTPS_PORT}/");
-        if let Ok(code) = qrcode::QrCode::new(url.as_bytes()) {
-            let s = code
-                .render::<qrcode::render::unicode::Dense1x2>()
-                .dark_color(qrcode::render::unicode::Dense1x2::Light)
-                .light_color(qrcode::render::unicode::Dense1x2::Dark)
-                .build();
-            println!("{s}\n  Scan with the phone camera, open in Chrome, accept the certificate warning once.\n");
-        }
-    }
+        println!("\n  Iruist is running.");
+        println!("  Control panel:  http://127.0.0.1:{HTTP_PORT}/desk");
+        println!("  Phone: open the Iruist app (same Wi-Fi, or USB with debugging on).\n");
     }
 
     tokio::select! {
-        r = s1 => r?.context("https server")?,
         r = s2 => r?.context("http server")?,
         r = s3 => r?.context("app server")?,
         r = s4 => r?.context("app TLS server")?,

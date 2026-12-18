@@ -86,7 +86,7 @@ fn log_tail() -> String {
     redact(&lines.join("\n"))
 }
 
-fn encode(s: &str) -> String {
+pub fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for b in s.bytes() {
         match b {

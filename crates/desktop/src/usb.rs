@@ -1,12 +1,13 @@
 //! Zero-config USB: when an Android phone with USB debugging is plugged in,
-//! set up `adb reverse` for the HTTP port and open Chrome on the phone.
+//! set up `adb reverse` for the phone app's port, install or update the app from the APK
+//! next to the exe, and start it.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use crate::{APP_PORT, HTTP_PORT};
+use crate::APP_PORT;
 
 fn find_adb() -> Option<PathBuf> {
     let mut c = Vec::new();
@@ -51,7 +52,6 @@ pub fn spawn() {
                 return;
             };
             tracing::info!("USB mode: watching for phones via {}", adb_path.display());
-            let rule = format!("tcp:{HTTP_PORT}");
             let app_rule = format!("tcp:{APP_PORT}");
             let mut ready: HashSet<String> = HashSet::new();
             // `adb track-devices` reports plug/unplug as it happens, so no adb process is started
@@ -87,33 +87,48 @@ pub fn spawn() {
                         continue;
                     }
                     let list = adb(&adb_path, &["-s", serial, "reverse", "--list"]).unwrap_or_default();
-                    if list.contains(&rule) && list.contains(&app_rule) && ready.contains(serial) {
+                    if list.contains(&app_rule) && ready.contains(serial) {
                         continue;
                     }
-                    if adb(&adb_path, &["-s", serial, "reverse", &rule, &rule]).is_none()
-                        || adb(&adb_path, &["-s", serial, "reverse", &app_rule, &app_rule]).is_none()
-                    {
+                    // Only the phone app's port. Never the panel port: any app on the phone could use it.
+                    let _ = adb(&adb_path, &["-s", serial, "reverse", "--remove", &format!("tcp:{}", crate::HTTP_PORT)]);
+                    if adb(&adb_path, &["-s", serial, "reverse", &app_rule, &app_rule]).is_none() {
                         continue;
                     }
                     if ready.insert(serial.clone()) {
-                        let has_app = adb(&adb_path, &["-s", serial, "shell", "pm", "list", "packages", "app.iruist"])
-                            .is_some_and(|o| o.contains("package:app.iruist"));
-                        if has_app {
-                            tracing::info!("phone {serial} on USB: starting the Iruist app");
-                            let _ = adb(&adb_path, &["-s", serial, "shell", "am", "start", "-n", "app.iruist/.MainActivity", "--ez", "usb", "true"]);
-                        } else {
-                            tracing::info!("phone {serial} on USB: opening Chrome");
-                            let url = format!("http://localhost:{HTTP_PORT}/");
-                            let _ = adb(
-                                &adb_path,
-                                &["-s", serial, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", &url, "com.android.chrome"],
-                            );
-                        }
+                        install_or_update(&adb_path, serial);
+                        tracing::info!("phone {serial} on USB: starting the Iruist app");
+                        let _ = adb(&adb_path, &["-s", serial, "shell", "am", "start", "-n", "app.iruist/.MainActivity", "--ez", "usb", "true"]);
                     }
                 }
             }
         })
         .expect("spawn usb thread");
+}
+
+/// versionName of the installed phone app, if any.
+fn phone_version(adb_path: &PathBuf, serial: &str) -> Option<String> {
+    let out = adb(adb_path, &["-s", serial, "shell", "dumpsys", "package", "app.iruist"])?;
+    out.lines().find_map(|l| l.trim().strip_prefix("versionName=").map(|v| v.trim().to_string()))
+}
+
+/// No app, or an older one: install the APK that ships next to iruist.exe. USB debugging
+/// was already allowed on the phone for this PC.
+fn install_or_update(adb_path: &PathBuf, serial: &str) {
+    let Some(apk) = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("Iruist.apk"))).filter(|p| p.exists()) else {
+        return;
+    };
+    let mine = env!("CARGO_PKG_VERSION");
+    let theirs = phone_version(adb_path, serial);
+    if theirs.as_deref().is_some_and(|v| !crate::update::newer(mine, v)) {
+        return;
+    }
+    tracing::info!("phone {serial} on USB: installing the Iruist app {mine} (phone has {})", theirs.as_deref().unwrap_or("none"));
+    let apk = apk.to_string_lossy().to_string();
+    match adb(adb_path, &["-s", serial, "install", "-r", &apk]) {
+        Some(o) if o.contains("Success") => tracing::info!("phone {serial}: app installed"),
+        o => tracing::warn!("phone {serial}: app install failed: {}", o.unwrap_or_default().trim()),
+    }
 }
 
 fn list_devices(adb_path: &PathBuf) -> Vec<(String, String)> {

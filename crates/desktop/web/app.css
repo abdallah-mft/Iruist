@@ -167,7 +167,7 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .connect li b { color: var(--ink); }
 .qr { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .qr img { width: 196px; height: 196px; background: #fff; padding: 10px; }
-.qr code { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr small { color: var(--muted); }
 @media (max-width: 960px) {
   .deskmain { grid-template-columns: 1fr; grid-auto-rows: max-content; overflow-y: auto; }
   .stage { overflow: visible; }
