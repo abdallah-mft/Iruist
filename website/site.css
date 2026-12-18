@@ -49,3 +49,10 @@ th[scope="row"] { width:9rem; vertical-align:top; border-bottom:2px dashed color
   .brand img { width:36px; height:36px; }
   .theme { min-height:36px; padding:.1rem .6rem; }
 }
+
+.credit { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-top:1rem; }
+.made { margin:0; }
+.social { display:flex; gap:.6rem; }
+.social a { display:grid; place-items:center; width:44px; height:44px; color:var(--ink); border:2px solid var(--ink); border-radius:var(--wobble); }
+.social a:hover { background:var(--blue-fill); }
+.social svg { width:20px; height:20px; }
