@@ -37,6 +37,20 @@ For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable
 - Floating camera bubble for screen recordings (Ctrl+Alt+B)
 - Pairing code and encrypted, key-pinned connection on Wi-Fi
 
+## Compared with paid apps
+
+| | Iruist | Camo Studio | DroidCam | iVCam |
+|---|---|---|---|---|
+| Price | **Free and open source (MIT)** | Free at 720p, Pro about $75 a year | Free at 480p, Pro about $15 | Free with watermark, about $26 |
+| Resolution | **Up to 4K and 60 fps, where the phone allows it** | 720p free, 4K and 60 fps in Pro | 480p free, 1080p and 4K in Pro | Watermark free, 4K in Pro |
+| Manual controls from the PC | **ISO, shutter, focus, white balance, zoom, profiles** | Mostly in Pro | Mostly in Pro | Mostly in Pro |
+| Wi-Fi and USB | **Switches automatically and reconnects** | Supported | Chosen by hand | Supported |
+| Pairing and encrypted Wi-Fi | **6-digit code, encrypted, key-pinned** | Not listed | Not listed | Not listed |
+| Floating camera bubble | **Built in, with click-through** | Not listed | Not listed | Not listed |
+| Account needed | **No** | Yes | No | No |
+
+Other apps change their plans and prices often, so check their sites for current details.
+
 ## Requirements
 
 - Windows 10 (1809 or newer) or Windows 11, 64-bit

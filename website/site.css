@@ -55,3 +55,10 @@ th[scope="row"] { width:9rem; vertical-align:top; border-bottom:2px dashed color
 .social a { display:grid; place-items:center; width:44px; height:44px; color:var(--ink); border:2px solid var(--ink); border-radius:var(--wobble); }
 .social a:hover { background:var(--blue-fill); }
 .social svg { width:20px; height:20px; }
+
+.compare { min-width:760px; }
+.compare thead th { vertical-align:bottom; }
+.compare th[scope="row"] { width:11rem; }
+.compare td.us { font-weight:700; background:color-mix(in srgb, var(--yellow-fill) 45%, transparent); }
+.compare thead th:nth-child(2) { color:var(--blue); }
+.compare td { vertical-align:top; }
