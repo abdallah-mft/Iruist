@@ -15,6 +15,8 @@ use sha2::{Digest, Sha256};
 const API: &str = "https://api.github.com/repos/abdallah-mft/Iruist/releases/latest";
 pub const PAGE: &str = "https://github.com/abdallah-mft/Iruist/releases/latest";
 const NO_WINDOW: u32 = 0x0800_0000;
+/// Only files from this repository's releases are downloaded.
+const DOWNLOADS: &str = "https://github.com/abdallah-mft/Iruist/releases/download/";
 
 #[derive(Clone)]
 struct Update {
@@ -90,6 +92,7 @@ fn check_from(current: &str) -> Option<bool> {
             .iter()
             .find(|a| a["name"].as_str().is_some_and(want))
             .and_then(|a| a["browser_download_url"].as_str())
+            .filter(|u| u.starts_with(DOWNLOADS) && !u.contains(".."))
             .map(String::from)
     };
     let Some(setup) = find(&|n| n.starts_with("Iruist-Setup-") && n.ends_with(".exe")) else { return Some(false) };

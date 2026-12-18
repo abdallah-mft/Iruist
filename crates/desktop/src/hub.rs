@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Query, State};
-use axum::http::header;
+use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use bytes::Bytes;
@@ -507,27 +507,59 @@ pub fn router(hub: Arc<Hub>) -> Router {
         .route("/info", get(info_page))
         .route("/qr.svg", get(qr_svg))
         .route("/ws", get(ws_handler))
+        .layer(axum::middleware::map_response(security_headers))
         .with_state(hub)
 }
 
+/// Host part of a Host or Origin value: "http://localhost:47821" or "127.0.0.1:47821" -> host.
+fn host_of(v: &str) -> &str {
+    let v = v.split_once("://").map_or(v, |(_, rest)| rest);
+    let v = v.split('/').next().unwrap_or("");
+    if let Some(rest) = v.strip_prefix('[') {
+        return rest.split(']').next().unwrap_or("");
+    }
+    v.rsplit_once(':').map_or(v, |(h, _)| h)
+}
+
+fn is_local_name(h: &str) -> bool {
+    matches!(h.to_ascii_lowercase().as_str(), "127.0.0.1" | "localhost" | "::1")
+}
+
+/// A request we trust as coming from this PC: loopback socket, addressed to a loopback name
+/// (stops DNS rebinding), and not started by some other website open in a browser.
+fn local_request(addr: &SocketAddr, headers: &HeaderMap) -> bool {
+    let host_ok = headers.get(header::HOST).and_then(|v| v.to_str().ok()).is_none_or(|h| is_local_name(host_of(h)));
+    let origin_ok = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()).is_none_or(|o| is_local_name(host_of(o)));
+    addr.ip().is_loopback() && host_ok && origin_ok
+}
+
+/// No framing (clickjacking) and no type sniffing on anything we serve.
+async fn security_headers(mut r: Response) -> Response {
+    let h = r.headers_mut();
+    h.insert(header::X_FRAME_OPTIONS, header::HeaderValue::from_static("DENY"));
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, header::HeaderValue::from_static("nosniff"));
+    h.insert(header::CONTENT_SECURITY_POLICY, header::HeaderValue::from_static("frame-ancestors 'none'"));
+    r
+}
+
 /// Addresses, device names and the pairing code: this PC only.
-async fn info_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, State(h): State<Arc<Hub>>) -> Response {
-    if !addr.ip().is_loopback() {
+async fn info_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, State(h): State<Arc<Hub>>) -> Response {
+    if !local_request(&addr, &headers) {
         return axum::http::StatusCode::FORBIDDEN.into_response();
     }
     axum::Json(h.info()).into_response()
 }
 
-async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
-    if !addr.ip().is_loopback() {
+async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    if !local_request(&addr, &headers) {
         return (axum::http::StatusCode::FORBIDDEN, "The Iruist panel only opens on the PC running Iruist").into_response();
     }
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/desk.html"))
         .into_response()
 }
 
-async fn bubble_page(ConnectInfo(addr): ConnectInfo<SocketAddr>) -> Response {
-    if !addr.ip().is_loopback() {
+async fn bubble_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    if !local_request(&addr, &headers) {
         return axum::http::StatusCode::FORBIDDEN.into_response();
     }
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/bubble.html"))
@@ -539,6 +571,7 @@ pub fn phone_router(hub: Arc<Hub>) -> Router {
     Router::new()
         .route("/ws", get(ws_handler))
         .route("/hello", get(|| async { concat!("iruist ", env!("CARGO_PKG_VERSION")) }))
+        .layer(axum::middleware::map_response(security_headers))
         .with_state(hub)
 }
 
@@ -565,15 +598,22 @@ async fn ws_handler(
     ws: WebSocketUpgrade,
     Query(q): Query<HashMap<String, String>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
     let ws = ws.max_message_size(16 << 20).max_frame_size(16 << 20);
+    // Loopback is only trusted when it is really this PC, not a web page in a browser
+    // reaching 127.0.0.1 (cross-site WebSocket) or a rebinding DNS name.
+    let local = local_request(&addr, &headers);
     match q.get("role").map(String::as_str) {
         Some("phone") => {
             let name: String = q.get("name").cloned().unwrap_or_else(|| "Phone".into()).chars().take(40).collect();
             // USB (adb tunnel) arrives on loopback and is trusted; Wi-Fi must be paired.
-            let verdict = if addr.ip().is_loopback() {
+            let verdict = if local {
                 crate::pair::Verdict::Ok
+            } else if addr.ip().is_loopback() {
+                tracing::warn!("refused a loopback phone connection from a web page (origin {:?})", headers.get(header::ORIGIN));
+                return axum::http::StatusCode::FORBIDDEN.into_response();
             } else {
                 hub.pairing.check(&name, q.get("token").map(String::as_str), q.get("code").map(String::as_str))
             };
@@ -598,7 +638,7 @@ async fn ws_handler(
             }
         }
         // The control panel sees the camera: only this PC may open it.
-        _ if addr.ip().is_loopback() => ws.on_upgrade(move |s| desk_session(hub, s)),
+        _ if local => ws.on_upgrade(move |s| desk_session(hub, s)),
         _ => axum::http::StatusCode::FORBIDDEN.into_response(),
     }
 }
@@ -843,5 +883,33 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod local_tests {
+    use super::*;
+
+    fn req(host: Option<&str>, origin: Option<&str>) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        if let Some(v) = host { h.insert(header::HOST, v.parse().unwrap()); }
+        if let Some(v) = origin { h.insert(header::ORIGIN, v.parse().unwrap()); }
+        h
+    }
+
+    #[test]
+    fn trusts_only_this_pc() {
+        let lo: SocketAddr = "127.0.0.1:5000".parse().unwrap();
+        let lan: SocketAddr = "192.168.1.9:5000".parse().unwrap();
+        // The panel window and the USB phone app.
+        assert!(local_request(&lo, &req(Some("127.0.0.1:47821"), Some("http://127.0.0.1:47821"))));
+        assert!(local_request(&lo, &req(Some("127.0.0.1:47822"), None)));
+        assert!(local_request(&lo, &req(Some("localhost:47821"), Some("http://localhost:47821"))));
+        assert!(local_request(&lo, &req(Some("[::1]:47821"), None)));
+        // A website in a browser on this PC, DNS rebinding, and the LAN.
+        assert!(!local_request(&lo, &req(Some("127.0.0.1:47821"), Some("https://evil.example"))));
+        assert!(!local_request(&lo, &req(Some("evil.example:47821"), Some("http://evil.example:47821"))));
+        assert!(!local_request(&lo, &req(Some("127.0.0.1:47821"), Some("null"))));
+        assert!(!local_request(&lan, &req(Some("127.0.0.1:47821"), None)));
     }
 }

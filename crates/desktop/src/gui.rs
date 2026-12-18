@@ -254,6 +254,8 @@ fn open_bubble(
         .with_transparent(true)
         .with_background_color((0, 0, 0, 0))
         .with_devtools(cfg!(debug_assertions))
+        // Our own pages only: another page would get the IPC bridge.
+        .with_navigation_handler(|u| u.starts_with(LOCAL_PAGES))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
         })
@@ -340,6 +342,9 @@ fn tell_autostart(webview: &wry::WebView) {
     let _ = webview.evaluate_script(&format!("window.__iruistAutostart && window.__iruistAutostart({})", autostart_on()));
 }
 
+/// Pages the windows may show; anything else is refused.
+const LOCAL_PAGES: &str = "http://127.0.0.1:47821/";
+
 pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) -> anyhow::Result<()> {
     let url = format!("{base}/desk");
     let bubble_url = format!("{base}/bubble");
@@ -373,6 +378,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
         .with_url(url)
         .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
+        .with_navigation_handler(|u| u.starts_with(LOCAL_PAGES))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = p3.send_event(UserEvent::Desk(req.body().clone()));
         })

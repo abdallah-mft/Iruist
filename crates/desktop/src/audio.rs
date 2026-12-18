@@ -94,7 +94,8 @@ pub fn open(needles: &[&str]) -> anyhow::Result<AudioHandle> {
 impl AudioOut {
     /// Push mono s16le PCM at `in_rate`.
     pub fn push(&self, pcm: &[u8], in_rate: u32) {
-        if in_rate == 0 {
+        // Real phone rates only: a bogus tiny rate would make the resampler loop for ages.
+        if !(8_000..=192_000).contains(&in_rate) {
             return;
         }
         let mut g = self.ring.lock().unwrap();

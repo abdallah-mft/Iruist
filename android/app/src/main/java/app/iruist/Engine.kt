@@ -17,7 +17,8 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import kotlin.math.roundToInt
 
-data class Host(val name: String, val address: String, val port: Int, val usb: Boolean)
+/** `fp`: SHA-256 of the PC's TLS key as announced over mDNS, used until a pairing saves its own. */
+data class Host(val name: String, val address: String, val port: Int, val usb: Boolean, val fp: String? = null)
 
 data class Status(
     val phase: Phase = Phase.Idle,
@@ -176,7 +177,7 @@ object Engine {
                 }
             }
             override fun onMessage(m: JSONObject) { handler.post { handleMessage(m) } }
-        }, tls = tls, pin = if (tls) Pairs.pin(host.name) else null).also { it.start() }
+        }, tls = tls, pin = if (tls) Pairs.pin(host.name) ?: host.fp else null).also { it.start() }
     }
 
     private var netCallback: android.net.ConnectivityManager.NetworkCallback? = null

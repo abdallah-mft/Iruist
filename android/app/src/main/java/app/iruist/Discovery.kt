@@ -47,7 +47,8 @@ class Discovery(ctx: Context) {
                 resolving = false
                 val addr = if (Build.VERSION.SDK_INT >= 34) i.hostAddresses.firstOrNull { it is java.net.Inet4Address } ?: i.hostAddresses.firstOrNull() else i.host
                 val name = i.attributes["name"]?.toString(Charsets.UTF_8) ?: i.serviceName
-                addr?.hostAddress?.let { wifi[i.serviceName] = Host(name, it, i.port, usb = false) }
+                val fp = i.attributes["fp"]?.toString(Charsets.UTF_8)?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+                addr?.hostAddress?.let { wifi[i.serviceName] = Host(name, it, i.port, usb = false, fp = fp) }
                 publish()
                 resolveNext()
             }.let { }
