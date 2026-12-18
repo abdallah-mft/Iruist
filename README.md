@@ -23,10 +23,9 @@ Get the latest files from [Releases](https://github.com/abdallah-mft/Iruist/rele
 ## Setup
 
 1. Run the setup on the PC and start Iruist.
-2. Install `Iruist.apk` on the phone and open it.
-3. On Wi-Fi, pick your PC and enter the 6-digit code shown in Iruist under This PC. You do this once per phone.
-4. Or plug the phone in with USB debugging on. The app opens and connects by itself.
-5. In your call or recording app, choose **Iruist Camera**.
+2. Install `Iruist.apk` on the phone and open it. Or plug the phone in with USB debugging on: Iruist installs the app, opens it and connects by itself.
+3. On Wi-Fi, tap Scan in the app and scan the QR code shown in Iruist, or type the 6-digit code. You do this once per phone.
+4. In your call or recording app, choose **Iruist Camera**.
 
 For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable/) and pick "CABLE Output" as the microphone in your app.
 
@@ -36,8 +35,10 @@ For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable
 - Hardware video decoding on any GPU, with automatic CPU fallback
 - Wi-Fi or USB, reconnects by itself after sleep or a network change
 - Full camera control from the PC, tap to focus, auto-framing, profiles
+- Background blur, or a picture of your choice, and color looks (warm, cool, black and white, film, vivid)
 - Floating camera bubble for screen recordings (Ctrl+Alt+B)
-- Pairing code and encrypted, key-pinned connection on Wi-Fi
+- QR code or 6-digit pairing, and an encrypted, key-pinned connection on Wi-Fi
+- 20 languages, including Arabic, Persian and Urdu from right to left
 
 ## Native and light
 
