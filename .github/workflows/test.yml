@@ -1,0 +1,187 @@
+# Tests on clean machines: the Windows installer on a fresh Windows, and the phone app on
+# several Android versions. Only tests: release files are built and signed on the
+# maintainer's PC, so phones keep updating with the same key.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows install and start
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Unit tests
+        run: cargo test --release --workspace
+
+      - name: Tools the package needs
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile pt.zip
+          Expand-Archive pt.zip tools
+
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package.ps1
+
+      - name: Install silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'Iruist-Setup-*.exe' | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=install.log' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "setup exit $($p.ExitCode)" }
+          if (-not (Test-Path 'C:\Program Files\Iruist\iruist.exe')) { throw 'iruist.exe not installed' }
+
+      - name: Firewall rule allows every network type
+        shell: pwsh
+        run: |
+          $r = Get-NetFirewallRule -DisplayName Iruist
+          $r | Format-List DisplayName, Profile, Action, Direction, Enabled
+          if ("$($r.Profile)" -ne 'Any' -or "$($r.Action)" -ne 'Allow') { throw 'firewall rule is not Allow on Any' }
+
+      - name: Installed copy serves the panel and the phone ports
+        shell: pwsh
+        run: |
+          $env:IRUIST_NO_UPDATE_CHECK = '1'
+          $p = Start-Process 'C:\Program Files\Iruist\iruist.exe' -ArgumentList '--headless' -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          $ok = $false
+          for ($i = 0; $i -lt 30 -and -not $ok; $i++) {
+            Start-Sleep 1
+            try { $info = Invoke-RestMethod http://127.0.0.1:47821/info; $ok = $true } catch {}
+          }
+          Get-Content out.txt, err.txt -ErrorAction SilentlyContinue | Select-Object -Last 30
+          if (-not $ok) { throw 'panel did not answer' }
+          $info | ConvertTo-Json -Depth 4
+          if (-not $info.camReady) { throw 'Iruist Camera is not registered' }
+          if ((Invoke-WebRequest http://127.0.0.1:47822/hello -UseBasicParsing).Content -notlike 'iruist *') { throw 'USB port' }
+          $who = curl.exe -sk https://127.0.0.1:47824/who | ConvertFrom-Json
+          if ($who.fp -notmatch '^[0-9a-f]{64}$') { throw 'TLS port /who' }
+          if ((Invoke-WebRequest http://127.0.0.1:47821/lang/ar.json -UseBasicParsing).StatusCode -ne 200) { throw 'languages' }
+          Stop-Process -Id $p.Id
+
+      - name: Installed copy opens its window
+        shell: pwsh
+        run: |
+          $env:IRUIST_NO_UPDATE_CHECK = '1'
+          $p = Start-Process 'C:\Program Files\Iruist\iruist.exe' -PassThru
+          Start-Sleep 15
+          $log = Get-Content "$env:APPDATA\Iruist\iruist.log" -ErrorAction SilentlyContinue
+          $log | Select-Object -Last 30
+          if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
+          if ($log -match 'could not start|crash:') { throw 'error in log' }
+          Invoke-RestMethod http://127.0.0.1:47821/info | Out-Null
+          Stop-Process -Id $p.Id
+
+      - name: Uninstall cleans up
+        shell: pwsh
+        run: |
+          $p = Start-Process 'C:\Program Files\Iruist\unins000.exe' -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          Start-Sleep 3
+          if (Test-Path 'C:\Program Files\Iruist\iruist.exe') { throw 'still installed' }
+          if (Get-NetFirewallRule -DisplayName Iruist -ErrorAction SilentlyContinue) { throw 'firewall rule left behind' }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-logs
+          path: |
+            install.log
+            ~/AppData/Roaming/Iruist/*.log
+          if-no-files-found: ignore
+
+  android-build:
+    name: Phone app build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build (release, shrunk like the real one) and lint
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease lintRelease --no-daemon -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+  android:
+    name: Phone app on Android ${{ matrix.api }}
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 10 (oldest supported), 12, 13, 14, 15.
+        api: [29, 31, 33, 34, 35]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the app, open a pairing link, look for crashes
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: |
+            adb install -r app-release.apk
+            adb shell pm grant app.iruist android.permission.CAMERA
+            adb shell pm grant app.iruist android.permission.RECORD_AUDIO
+            adb logcat -c
+            adb shell am start -W -n app.iruist/.MainActivity
+            sleep 15
+            adb shell pidof app.iruist
+            adb exec-out screencap -p > start.png
+            adb shell am start -W -a android.intent.action.VIEW -d "'iruist://pair?n=Test&h=10.0.2.2&p=47824&fp=0000000000000000000000000000000000000000000000000000000000000000&c=123456'"
+            sleep 8
+            adb shell pidof app.iruist
+            adb exec-out screencap -p > pair.png
+            adb shell cmd locale set-app-locales app.iruist --locales ar || true
+            adb shell am force-stop app.iruist
+            adb shell am start -W -n app.iruist/.MainActivity
+            sleep 10
+            adb shell pidof app.iruist
+            adb exec-out screencap -p > arabic.png
+            adb logcat -d -b crash > crash.txt
+            cat crash.txt
+            test ! -s crash.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.api }}
+          path: |
+            *.png
+            crash.txt
+          if-no-files-found: ignore
