@@ -396,6 +396,7 @@ impl Hub {
             "camReady": crate::vcam::camera_registered(),
             "version": env!("CARGO_PKG_VERSION"),
             "update": crate::update::info(),
+            "updateCheck": crate::update::last_check(),
             "pair": {
                 "code": self.pairing.code(),
                 "required": self.pairing.required(),
@@ -807,6 +808,16 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                             Some("update") => {
                                 let h = hub.clone();
                                 tokio::task::spawn_blocking(move || crate::update::install(&|| h.send_info()));
+                                continue;
+                            }
+                            Some("checkUpdate") => {
+                                crate::update::set_checking();
+                                hub.send_info();
+                                let h = hub.clone();
+                                tokio::spawn(async move {
+                                    let _ = tokio::task::spawn_blocking(crate::update::check).await;
+                                    h.send_info();
+                                });
                                 continue;
                             }
                             Some("forgetPhones") => {

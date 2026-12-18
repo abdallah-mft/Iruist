@@ -27,6 +27,16 @@ struct Update {
 }
 
 static FOUND: Mutex<Option<Update>> = Mutex::new(None);
+/// Result of the last check, for the panel: "", checking, current, offline or newer.
+static LAST: Mutex<&'static str> = Mutex::new("");
+
+pub fn set_checking() {
+    *LAST.lock().unwrap() = "checking";
+}
+
+pub fn last_check() -> &'static str {
+    *LAST.lock().unwrap()
+}
 
 fn curl(args: &[&str]) -> Option<Vec<u8>> {
     let out = Command::new("curl.exe")
@@ -53,19 +63,26 @@ fn portable() -> bool {
 
 /// Ask GitHub for the latest release. Returns true when a newer one was found.
 pub fn check() -> bool {
-    check_from(env!("CARGO_PKG_VERSION"))
+    let (found, result) = match check_from(env!("CARGO_PKG_VERSION")) {
+        None => (false, "offline"),
+        Some(false) => (false, "current"),
+        Some(true) => (true, "newer"),
+    };
+    *LAST.lock().unwrap() = result;
+    found
 }
 
-fn check_from(current: &str) -> bool {
+/// None when GitHub could not be asked, else whether a newer release was found.
+fn check_from(current: &str) -> Option<bool> {
     let Some(body) = curl(&["--max-time", "20", "-H", "Accept: application/vnd.github+json", API]) else {
         tracing::info!("update check: GitHub not reachable");
-        return false;
+        return None;
     };
-    let Ok(r) = serde_json::from_slice::<Value>(&body) else { return false };
-    let Some(tag) = r["tag_name"].as_str() else { return false };
+    let Ok(r) = serde_json::from_slice::<Value>(&body) else { return None };
+    let Some(tag) = r["tag_name"].as_str() else { return None };
     if !newer(tag, current) {
         tracing::info!("update check: {current} is current (latest {tag})");
-        return false;
+        return Some(false);
     }
     let assets = r["assets"].as_array().cloned().unwrap_or_default();
     let find = |want: &dyn Fn(&str) -> bool| {
@@ -75,17 +92,17 @@ fn check_from(current: &str) -> bool {
             .and_then(|a| a["browser_download_url"].as_str())
             .map(String::from)
     };
-    let Some(setup) = find(&|n| n.starts_with("Iruist-Setup-") && n.ends_with(".exe")) else { return false };
+    let Some(setup) = find(&|n| n.starts_with("Iruist-Setup-") && n.ends_with(".exe")) else { return Some(false) };
     let sums = find(&|n| n == "SHA256SUMS.txt");
     let version = tag.trim_start_matches('v').to_string();
     tracing::info!("update check: {version} available");
     let mut f = FOUND.lock().unwrap();
     // Keep a running download's state when the periodic check finds the same release.
     if f.as_ref().is_some_and(|u| u.version == version) {
-        return true;
+        return Some(true);
     }
     *f = Some(Update { version, setup, sums, state: "available", error: String::new() });
-    true
+    Some(true)
 }
 
 /// What the panel shows: null when up to date.
@@ -199,7 +216,7 @@ mod tests {
     #[test]
     #[ignore]
     fn download_and_verify_latest() {
-        assert!(check_from("0.0.1"));
+        assert_eq!(check_from("0.0.1"), Some(true));
         let u = FOUND.lock().unwrap().clone().unwrap();
         let path = fetch_verified(&u).expect("download and checksum");
         assert!(std::fs::metadata(&path).unwrap().len() > 1_000_000);

@@ -97,12 +97,17 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             Text("Start Iruist on the PC, then pick it here. Same Wi-Fi, or plugged in with USB debugging on.", style = T.body.copy(color = C.muted))
             val update by app.iruist.Updates.latest.collectAsState()
             val ctx = androidx.compose.ui.platform.LocalContext.current
+            val openSite = { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.iruist.Updates.SITE))) } }
             update?.let { v ->
                 Spacer(Modifier.height(20.dp))
-                Button("Update app to $v", onClick = {
-                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.iruist.Updates.APK))) }
-                })
+                Button("Update app to $v", onClick = { openSite() })
             }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "PC app and updates: iruist.w-meftah.workers.dev",
+                style = T.body2.copy(color = C.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+                modifier = Modifier.clickable { openSite() }.padding(vertical = 6.dp),
+            )
             if (!hasCamera) {
                 Spacer(Modifier.height(24.dp))
                 Button("Allow camera and microphone", primary = true, onClick = onGrant)

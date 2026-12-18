@@ -269,6 +269,13 @@ export function buildPanel(root, send, { role, raw = () => {} }) {
   let pair = { code: '', required: true, count: 0 };
   const pairCode = h('b', { class: 'paircode' }, '');
   const forgetBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Every phone has to enter a code again on Wi-Fi', onclick: () => { if (confirm('Forget all paired phones? They will need the code again on Wi-Fi.')) raw({ t: 'forgetPhones' }); } }, icon('x'), 'Forget paired phones');
+  const verText = h('span', { class: 'ver' }, '');
+  const checkBtn = h('button', { type: 'button', class: 'btn ghost', title: 'Ask GitHub for a newer version now', onclick: () => raw({ t: 'checkUpdate' }) }, icon('download'), 'Check for updates');
+  function showVersion(v, check, upd) {
+    const said = { checking: 'checking...', current: 'up to date', offline: 'could not reach GitHub', newer: upd ? `${upd.version} is out` : '' }[check] || '';
+    verText.textContent = v ? `Iruist ${v}${said ? ' · ' + said : ''}` : '';
+    checkBtn.disabled = check === 'checking';
+  }
   function showPair() {
     pairCode.textContent = pair.required ? (pair.code || '').replace(/(\d{3})(\d{3})/, '$1 $2') : 'Off';
     forgetBtn.lastChild.textContent = `Forget paired phones (${pair.count || 0})`;
@@ -504,6 +511,8 @@ export function buildPanel(root, send, { role, raw = () => {} }) {
       toggle('__pair', 'Ask new phones for the code', (on) => raw({ t: 'pairRequired', on }), 'On Wi-Fi only. USB is trusted. Keep this on in public places'),
       h('div', { class: 'row btns' }, forgetBtn),
       toggle('__autostart', 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
+      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Version'), verText),
+      h('div', { class: 'row btns' }, checkBtn),
       h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('folder'), 'Open logs')),
       h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com'),
       );
@@ -550,6 +559,8 @@ export function buildPanel(root, send, { role, raw = () => {} }) {
     setAutostart(on) { autostart = !!on; refresh(); },
     /** Pairing state from `info`: code shown on the PC, required, paired count. */
     setPair(p) { if (p) { pair = p; showPair(); refresh(); } },
+    /** App version and the result of the last update check (desk only). */
+    setVersion(v, check, upd) { showVersion(v, check, upd); },
     setOutputs(list) {
       const next = Array.isArray(list) ? list : [];
       if (JSON.stringify(next) !== JSON.stringify(outputs)) { outputs = next; live.clear(); render(); refresh(); }

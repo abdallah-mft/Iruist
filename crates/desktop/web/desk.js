@@ -77,6 +77,7 @@ function onText(m) {
       panel.setPair(m.v.pair);
       $('#camsetup').hidden = m.v.camReady !== false;
       setUpdate(m.v.update);
+      panel.setVersion(m.v.version, m.v.updateCheck, m.v.update);
       $('#paircode').textContent = m.v.pair && m.v.pair.required ? m.v.pair.code.replace(/(\d{3})(\d{3})/, '$1 $2') : '';
       $('#pairline').hidden = !(m.v.pair && m.v.pair.required);
       break;

@@ -5,9 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Iruist: your Android phone as a webcam for Windows</title>
 <meta name="description" content="Iruist turns an Android phone into a webcam and microphone for Windows. Wi-Fi or USB, full camera control from the PC. Free and open source.">
+<link rel="canonical" href="https://iruist.w-meftah.workers.dev/">
+<!-- GOOGLE_SITE_VERIFICATION -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://iruist.w-meftah.workers.dev/">
+<meta property="og:site_name" content="Iruist">
 <meta property="og:title" content="Iruist: your Android phone as a webcam for Windows">
-<meta property="og:description" content="Wi-Fi or USB, full camera control from the PC. Free and open source.">
+<meta property="og:description" content="Iruist turns an Android phone into a webcam and microphone for Windows. Wi-Fi or USB, full camera control from the PC. Free and open source.">
 <meta property="og:image" content="https://iruist.w-meftah.workers.dev/img/app-dark.webp">
+<meta property="og:image:alt" content="The Iruist window with the live camera preview and the control panel">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Iruist: your Android phone as a webcam for Windows">
+<meta name="twitter:description" content="Iruist turns an Android phone into a webcam and microphone for Windows. Wi-Fi or USB, full camera control from the PC. Free and open source.">
+<meta name="twitter:image" content="https://iruist.w-meftah.workers.dev/img/app-dark.webp">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Iruist", "url": "https://iruist.w-meftah.workers.dev/", "description": "Use your Android phone as a webcam and microphone for Windows. Wi-Fi or USB, full camera control from the PC. Free and open source.", "operatingSystem": "Windows 10, Windows 11, Android 10+", "applicationCategory": "MultimediaApplication", "softwareVersion": "0.1.2", "downloadUrl": "https://github.com/abdallah-mft/Iruist/releases/latest", "screenshot": "https://iruist.w-meftah.workers.dev/img/app-dark.webp", "image": "https://iruist.w-meftah.workers.dev/img/logo.png", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Meftah Wassim Abdallah", "url": "https://abdallah-mft.github.io/Portfolio/"}, "featureList": ["Up to 4K and 60 fps where the phone allows it, with GPU decoding", "Automatic switch between Wi-Fi and USB with reconnect", "Manual camera controls from the PC: ISO, shutter, focus, white balance, zoom, profiles", "Encrypted Wi-Fi with one-time pairing code and key pinning", "Floating camera bubble with click-through", "In-app updates"]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Which apps can use the Iruist camera?", "acceptedAnswer": {"@type": "Answer", "text": "Zoom, Teams, Discord, OBS, Chrome, Edge and other desktop apps that list DirectShow cameras. The Windows Camera app and Store apps cannot see it."}}, {"@type": "Question", "name": "How do I use my phone as a microphone?", "acceptedAnswer": {"@type": "Answer", "text": "Install the free VB-Audio Cable, then pick \"CABLE Output\" as the microphone in your call app."}}, {"@type": "Question", "name": "Does Iruist work on public Wi-Fi?", "acceptedAnswer": {"@type": "Answer", "text": "Many public networks block devices from seeing each other. Use a USB cable there."}}, {"@type": "Question", "name": "Why does Windows warn about an unknown publisher?", "acceptedAnswer": {"@type": "Answer", "text": "Iruist is not code-signed, because signing certificates cost money every year. Choose More info, then Run anyway. The source code is public."}}, {"@type": "Question", "name": "Is Iruist free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Iruist is free and open source under the MIT license, with no account, watermark or paid tier."}}]}]</script>
 <link rel="icon" href="img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="sketch-ui.css">
@@ -32,10 +43,10 @@
       <h1>Your phone is <span class="mark">the better webcam</span></h1>
       <p class="lead">Iruist turns an Android phone into a camera and microphone for your Windows PC. Pick it in Zoom, Teams, Discord or OBS like any webcam, and control the phone's camera from the PC.</p>
       <div class="row">
-        <a class="btn btn-primary" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.1/Iruist-Setup-0.1.1.exe">Download for Windows</a>
-        <a class="btn" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.1/Iruist.apk">Get the Android app</a>
+        <a class="btn btn-primary" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.2/Iruist-Setup-0.1.2.exe">Download for Windows</a>
+        <a class="btn" href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.2/Iruist.apk">Get the Android app</a>
       </div>
-      <p class="muted small">Version 0.1.1 · Windows 10 and 11 · Android 10 and newer · <a href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.1/Iruist-0.1.1-portable.zip">Portable zip</a></p>
+      <p class="muted small">Version 0.1.2 · Windows 10 and 11 · Android 10 and newer · <a href="https://github.com/abdallah-mft/Iruist/releases/download/v0.1.2/Iruist-0.1.2-portable.zip">Portable zip</a></p>
     </div>
     <figure class="shot sketch">
       <img class="only-dark" src="img/app-dark.webp" alt="The Iruist window: live camera preview, stream stats and the camera control panel" width="1600" height="1000">
@@ -80,19 +91,19 @@
     <p>Iruist gives you for free what other phone webcam apps sell as subscriptions and Pro licenses, plus a floating camera bubble that is usually a separate paid app.</p>
     <div class="table-scroll">
       <table class="compare">
-        <thead><tr><th scope="col"></th><th scope="col">Iruist</th><th scope="col">Camo Studio</th><th scope="col">DroidCam</th><th scope="col">iVCam</th></tr></thead>
+        <thead><tr><th scope="col"></th><th scope="col">Iruist</th><th scope="col">Camo Studio</th><th scope="col">DroidCam</th><th scope="col">iVCam</th><th scope="col">Iriun</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Price</th><td class="us">Free and open source (MIT)</td><td>Free at 720p, Pro about $75 a year</td><td>Free at 480p, Pro about $15</td><td>Free with watermark, about $26</td></tr>
-          <tr><th scope="row">Resolution</th><td class="us">Up to 4K and 60 fps, where the phone allows it</td><td>720p free, 4K and 60 fps in Pro</td><td>480p free, 1080p and 4K in Pro</td><td>Watermark free, 4K in Pro</td></tr>
-          <tr><th scope="row">Manual controls from the PC</th><td class="us">ISO, shutter, focus, white balance, zoom, profiles</td><td>Mostly in Pro</td><td>Mostly in Pro</td><td>Mostly in Pro</td></tr>
-          <tr><th scope="row">Wi-Fi and USB</th><td class="us">Switches automatically and reconnects</td><td>Supported</td><td>Chosen by hand</td><td>Supported</td></tr>
-          <tr><th scope="row">Pairing and encrypted Wi-Fi</th><td class="us">6-digit code, encrypted, key-pinned</td><td>Not listed</td><td>Not listed</td><td>Not listed</td></tr>
-          <tr><th scope="row">Floating camera bubble</th><td class="us">Built in, with click-through</td><td>Not listed</td><td>Not listed</td><td>Not listed</td></tr>
-          <tr><th scope="row">Account needed</th><td class="us">No</td><td>Yes</td><td>No</td><td>No</td></tr>
+          <tr><th scope="row">Price</th><td class="us">Free and open source (MIT)</td><td>Free at 720p, Pro about $75 a year</td><td>Free at 480p, Pro about $15</td><td>Free with watermark, about $26</td><td>Not listed</td></tr>
+          <tr><th scope="row">Resolution</th><td class="us">Up to 4K and 60 fps, where the phone allows it</td><td>720p free, 4K and 60 fps in Pro</td><td>480p free, 1080p and 4K in Pro</td><td>Watermark free, 4K in Pro</td><td>Not listed</td></tr>
+          <tr><th scope="row">Manual controls from the PC</th><td class="us">ISO, shutter, focus, white balance, zoom, profiles</td><td>Mostly in Pro</td><td>Mostly in Pro</td><td>Mostly in Pro</td><td>Not listed</td></tr>
+          <tr><th scope="row">Wi-Fi and USB</th><td class="us">Switches automatically and reconnects</td><td>Supported</td><td>Chosen by hand</td><td>Supported</td><td>Wireless (USB not listed)</td></tr>
+          <tr><th scope="row">Pairing and encrypted Wi-Fi</th><td class="us">6-digit code, encrypted, key-pinned</td><td>Not listed</td><td>Not listed</td><td>Not listed</td><td>Not listed</td></tr>
+          <tr><th scope="row">Floating camera bubble</th><td class="us">Built in, with click-through</td><td>Not listed</td><td>Not listed</td><td>Not listed</td><td>Not listed</td></tr>
+          <tr><th scope="row">Account needed</th><td class="us">No</td><td>Yes</td><td>No</td><td>No</td><td>Not listed</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="muted small">Other apps change their plans and prices often, so check their sites for current details.</p>
+    <p class="muted small">"Not listed" means the app's own website does not mention it. Other apps change their plans and prices often, so check their sites for current details.</p>
   </section>
 
   <section class="wrap block">
@@ -101,9 +112,11 @@
       <table>
         <tbody>
           <tr><th scope="row">Works in</th><td>Zoom, Teams, Discord, OBS, Chrome, Edge and other apps that list DirectShow cameras. Not the Windows Camera app.</td></tr>
-          <tr><th scope="row">Microphone</th><td>Install the free <a href="https://vb-audio.com/Cable/">VB-Audio Cable</a>, then pick "CABLE Output" as the microphone.</td></tr>
+          <tr><th scope="row">Microphone</th><td>Install the free <a href="https://vb-audio.com/Cable/">VB-Audio Cable</a>, then pick "CABLE Output" as the microphone. Iruist has no audio driver of its own, because Windows only loads drivers signed with a paid certificate.</td></tr>
           <tr><th scope="row">Public Wi-Fi</th><td>Many public networks block devices from seeing each other. Use a USB cable there.</td></tr>
-          <tr><th scope="row">First start</th><td>Windows may warn about an unknown publisher because the app is not code-signed yet. Choose More info, then Run anyway.</td></tr>
+          <tr><th scope="row">First start</th><td>Windows warns about an unknown publisher because Iruist is not code-signed. Signing certificates cost money every year, and Iruist is a free project, so it stays unsigned. Choose More info, then Run anyway. The code is open, so anyone can check it.</td></tr>
+          <tr><th scope="row">Windows Camera app</th><td>The Windows Camera app and Store apps only see a newer kind of virtual camera that needs a much bigger rewrite. Desktop apps like Zoom, Teams, Discord, OBS and browsers work.</td></tr>
+          <tr><th scope="row">Android app</th><td>Not on the Play Store, which charges a fee to publish. Download the APK from this site. The app tells you when a new version is out.</td></tr>
         </tbody>
       </table>
     </div>

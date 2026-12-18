@@ -39,17 +39,25 @@ For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable
 
 ## Compared with paid apps
 
-| | Iruist | Camo Studio | DroidCam | iVCam |
-|---|---|---|---|---|
-| Price | **Free and open source (MIT)** | Free at 720p, Pro about $75 a year | Free at 480p, Pro about $15 | Free with watermark, about $26 |
-| Resolution | **Up to 4K and 60 fps, where the phone allows it** | 720p free, 4K and 60 fps in Pro | 480p free, 1080p and 4K in Pro | Watermark free, 4K in Pro |
-| Manual controls from the PC | **ISO, shutter, focus, white balance, zoom, profiles** | Mostly in Pro | Mostly in Pro | Mostly in Pro |
-| Wi-Fi and USB | **Switches automatically and reconnects** | Supported | Chosen by hand | Supported |
-| Pairing and encrypted Wi-Fi | **6-digit code, encrypted, key-pinned** | Not listed | Not listed | Not listed |
-| Floating camera bubble | **Built in, with click-through** | Not listed | Not listed | Not listed |
-| Account needed | **No** | Yes | No | No |
+| | Iruist | Camo Studio | DroidCam | iVCam | Iriun |
+|---|---|---|---|---|---|
+| Price | **Free and open source (MIT)** | Free at 720p, Pro about $75 a year | Free at 480p, Pro about $15 | Free with watermark, about $26 | Not listed |
+| Resolution | **Up to 4K and 60 fps, where the phone allows it** | 720p free, 4K and 60 fps in Pro | 480p free, 1080p and 4K in Pro | Watermark free, 4K in Pro | Not listed |
+| Manual controls from the PC | **ISO, shutter, focus, white balance, zoom, profiles** | Mostly in Pro | Mostly in Pro | Mostly in Pro | Not listed |
+| Wi-Fi and USB | **Switches automatically and reconnects** | Supported | Chosen by hand | Supported | Wireless (USB not listed) |
+| Pairing and encrypted Wi-Fi | **6-digit code, encrypted, key-pinned** | Not listed | Not listed | Not listed | Not listed |
+| Floating camera bubble | **Built in, with click-through** | Not listed | Not listed | Not listed | Not listed |
+| Account needed | **No** | Yes | No | No | Not listed |
 
-Other apps change their plans and prices often, so check their sites for current details.
+"Not listed" means the app's own website does not mention it. Other apps change their plans and prices often, so check their sites for current details.
+
+## Known limits
+
+- Not code-signed. Signing certificates cost money every year and Iruist is free, so Windows shows an unknown-publisher warning. Choose More info, then Run anyway.
+- The Windows Camera app and Store apps do not see the camera. They need a newer kind of virtual camera that takes a much bigger rewrite. Desktop apps like Zoom, Teams, Discord, OBS and browsers work.
+- No microphone driver of its own: Windows only loads drivers signed with a paid certificate. Use the free VB-Audio Cable.
+- Not on the Play Store, which charges to publish. Get the APK from the website or the releases page.
+- Public Wi-Fi often blocks devices from seeing each other. Use USB there.
 
 ## Requirements
 

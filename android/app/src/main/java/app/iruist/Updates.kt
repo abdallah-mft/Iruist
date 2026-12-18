@@ -11,7 +11,8 @@ import java.net.URL
 
 /** Looks for a newer release of the app on GitHub. The user installs it from the browser. */
 object Updates {
-    const val APK = "https://github.com/abdallah-mft/Iruist/releases/latest/download/Iruist.apk"
+    /** Website with the downloads for the phone and the PC. */
+    const val SITE = "https://iruist.w-meftah.workers.dev/"
     private const val API = "https://api.github.com/repos/abdallah-mft/Iruist/releases/latest"
 
     private val _latest = MutableStateFlow<String?>(null)
