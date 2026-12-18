@@ -6,11 +6,24 @@ APK=${1:-app-release.apk}
 
 shot() { adb exec-out screencap -p > "$1.png"; }
 alive() { adb shell pidof app.iruist >/dev/null || { echo "app not running after: $1"; exit 1; }; }
-# Tap the on-screen element whose text is $1 (Compose text shows up in the UI dump).
-tap() {
+# Tap the element whose text starts with $1 (Compose text shows up in the UI dump),
+# scrolling the left column up to find it, as a person would.
+find() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep "text=\"$1" | head -1 |
-      sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep "text=\"$1" | head -1 |
+    sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+}
+tap() {
+  size=$(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  w=${size% *}; h=${size#* }
+  # Landscape app: the long side is the width.
+  [ "$w" -lt "$h" ] && { t=$w; w=$h; h=$t; }
+  for i in 1 2 3 4; do
+    b=$(find "$1")
+    [ -n "$b" ] && break
+    adb shell input swipe $((w / 4)) $((h * 3 / 4)) $((w / 4)) $((h / 4)) 300
+    sleep 1
+  done
   [ -n "$b" ] || { echo "no element with text: $1"; return 1; }
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))

@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,7 +93,10 @@ fun IruistApp(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConn
 fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, onConnect: (Host) -> Unit) {
     Box(Modifier.fillMaxSize().background(C.paper)) {
     Row(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 40.dp, vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
+        // Short landscape screens (most phones) do not fit all of this: scroll, and stay
+        // centered when it fits.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(bottom = 6.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Same proportions as the PC header: the mark about 1.6x the text size.
                 androidx.compose.foundation.Image(painterResource(app.iruist.R.drawable.logo), contentDescription = null, modifier = Modifier.size(34.dp))
@@ -146,6 +150,7 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 Spacer(Modifier.height(24.dp))
                 Button(tr("Allow camera and microphone"), primary = true, onClick = onGrant)
             }
+        }
         }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(end = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.Center) {
             Text(tr(if (hosts.isEmpty()) "Looking for PCs" else "PCs running Iruist"), style = T.heading)
