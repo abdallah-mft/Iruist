@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} ไม่ตอบสนอง ใน Iruist บนพีซี ให้อนุญาตโทรศัพท์หากถูกถาม และตรวจว่าทั้งสองอยู่ใน Wi-Fi เดียวกัน",
  "The secure connection to {0} failed.": "การเชื่อมต่อที่ปลอดภัยกับ {0} ล้มเหลว",
  "Scan the QR code on the PC": "สแกนคิวอาร์โค้ดบนพีซี",
- "Send report": "ส่งรายงาน"
+ "Send report": "ส่งรายงาน",
+ "Encoder": "ตัวเข้ารหัส",
+ "Sent": "ส่งแล้ว",
+ "Dropped": "หลุดหาย",
+ "Wi-Fi signal": "สัญญาณ Wi-Fi",
+ "software": "ซอฟต์แวร์",
+ "hardware": "ฮาร์ดแวร์",
+ "Checking for updates...": "กำลังตรวจหาอัปเดต...",
+ "This app is up to date": "แอปเป็นเวอร์ชันล่าสุด",
+ "Could not check for updates": "ตรวจหาอัปเดตไม่ได้"
 }

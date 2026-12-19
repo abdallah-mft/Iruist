@@ -224,5 +224,14 @@
 "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.",
 "The secure connection to {0} failed.",
 "Scan the QR code on the PC",
-"Send report"
+"Send report",
+"Encoder",
+"Sent",
+"Dropped",
+"Wi-Fi signal",
+"software",
+"hardware",
+"Checking for updates...",
+"This app is up to date",
+"Could not check for updates"
 ]

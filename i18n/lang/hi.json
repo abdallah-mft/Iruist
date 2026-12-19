@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} जवाब नहीं दे रहा। पीसी पर Iruist में पूछे तो फ़ोन को अनुमति दें, और देखें कि दोनों एक ही Wi-Fi पर हैं।",
  "The secure connection to {0} failed.": "{0} से सुरक्षित कनेक्शन विफल रहा।",
  "Scan the QR code on the PC": "पीसी पर दिख रहा QR कोड स्कैन करें",
- "Send report": "रिपोर्ट भेजें"
+ "Send report": "रिपोर्ट भेजें",
+ "Encoder": "एनकोडर",
+ "Sent": "भेजे गए",
+ "Dropped": "छूटे",
+ "Wi-Fi signal": "Wi-Fi सिग्नल",
+ "software": "सॉफ़्टवेयर",
+ "hardware": "हार्डवेयर",
+ "Checking for updates...": "अपडेट खोजे जा रहे हैं...",
+ "This app is up to date": "ऐप अप टू डेट है",
+ "Could not check for updates": "अपडेट नहीं खोजे जा सके"
 }

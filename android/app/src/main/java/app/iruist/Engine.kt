@@ -565,13 +565,18 @@ object Engine {
                 val temp = (battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
                 val thermal = app.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0
                 val enc = encoder
+                // Wi-Fi signal for the PC's diagnostics; the network name is never read.
+                @Suppress("DEPRECATION")
+                val wifi = runCatching { app.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo }.getOrNull()
+                    ?.takeIf { it.frequency > 0 && it.rssi > -127 }
                 adaptBitrate(l, thermal)
                 l.sendText(JSONObject().put("t", "pstats").put("v", JSONObject()
                     .put("encFps", sentFrames).put("dropped", droppedFrames)
                     .put("codec", enc?.codecString).put("w", enc?.width).put("h", enc?.height)
                     .put("hw", if (enc?.hardware == true) "prefer-hardware" else "software")
                     .put("battery", level).put("charging", plugged).put("tempC", temp).put("thermal", thermal)
-                    .put("rtt", l.rttMs.toDouble()).put("kbps", abrKbps)))
+                    .put("rtt", l.rttMs.toDouble()).put("kbps", abrKbps)
+                    .put("rssi", wifi?.rssi).put("freq", wifi?.frequency).put("wifiMbps", wifi?.linkSpeed)))
             }
             sentFrames = 0
             droppedFrames = 0

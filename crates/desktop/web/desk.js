@@ -163,6 +163,28 @@ function draw(now) {
 }
 const kick = drawLoop(draw);
 
+// Phone-side diagnostics from its once-a-second "pstats" message.
+function phoneDiag(s, ps) {
+  const on = s.connected && ps && Object.keys(ps).length > 0;
+  if (!on) return { temp: '—', enc: '—', encTitle: '', sent: '—', drop: '—', wifi: '—' };
+  const codec = String(ps.codec || '');
+  const name = codec.startsWith('hvc') || codec.startsWith('hev') ? 'HEVC' : codec ? 'H.264' : '';
+  const soft = ps.hw === 'software';
+  let wifi = '—';
+  if (s.link === 'Wi-Fi' && ps.rssi != null && ps.freq) {
+    const band = ps.freq >= 5900 ? '6 GHz' : ps.freq >= 4900 ? '5 GHz' : '2.4 GHz';
+    wifi = `${ps.rssi} dBm ${band}`;
+  }
+  return {
+    temp: ps.tempC ? `${Number(ps.tempC).toFixed(1)} °C` : '—',
+    enc: name ? `${name} ${soft ? 'SW' : 'HW'}` : '—',
+    encTitle: name ? `${name} ${t(soft ? 'software' : 'hardware')}` : '',
+    sent: s.streaming && ps.encFps != null ? `${ps.encFps} fps` : '—',
+    drop: s.streaming && ps.dropped != null ? `${ps.dropped}/s` : '—',
+    wifi,
+  };
+}
+
 function renderStats(s) {
   if (s.connected && !phone.on) setPhone(true, s.link, s.phone);
   if (s.connected && s.phone && s.phone !== phone.name) setPhone(true, s.link, s.phone);
@@ -171,6 +193,9 @@ function renderStats(s) {
   put('#r-res', r.res); put('#r-fps', r.fps); put('#r-rate', r.rate); put('#r-lat', r.lat); put('#r-link', r.link);
   const ps = s.phone_stats || {};
   put('#r-batt', s.connected && ps.battery != null ? `${ps.battery}%${ps.charging ? ' +' : ''}` : '—');
+  const d = phoneDiag(s, ps);
+  put('#r-temp', d.temp); put('#r-enc', d.enc); $('#r-enc').title = d.encTitle || ''; put('#r-sent', d.sent); put('#r-drop', d.drop); put('#r-wifi', d.wifi);
+  $('#r-temp').classList.toggle('warn', s.connected && (ps.thermal | 0) >= 2);
   // Live only when an app shows our camera AND the phone is sending video.
   const tally = $('#tally');
   const live = !!s.vcam_in_use && !!s.streaming;

@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} 没有响应。如果电脑上的 Iruist 询问，请允许手机，并确认两者在同一个 Wi-Fi。",
  "The secure connection to {0} failed.": "与 {0} 的安全连接失败。",
  "Scan the QR code on the PC": "扫描电脑上的二维码",
- "Send report": "发送报告"
+ "Send report": "发送报告",
+ "Encoder": "编码器",
+ "Sent": "已发送",
+ "Dropped": "丢帧",
+ "Wi-Fi signal": "Wi-Fi 信号",
+ "software": "软件",
+ "hardware": "硬件",
+ "Checking for updates...": "正在检查更新...",
+ "This app is up to date": "应用已是最新版本",
+ "Could not check for updates": "无法检查更新"
 }

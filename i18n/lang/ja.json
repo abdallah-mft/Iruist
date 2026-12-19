@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} から応答がありません。PC の Iruist で求められたらスマホを許可し、両方が同じ Wi-Fi か確認してください。",
  "The secure connection to {0} failed.": "{0} との安全な接続に失敗しました。",
  "Scan the QR code on the PC": "PC の QR コードをスキャン",
- "Send report": "レポートを送信"
+ "Send report": "レポートを送信",
+ "Encoder": "エンコーダー",
+ "Sent": "送信",
+ "Dropped": "欠落",
+ "Wi-Fi signal": "Wi-Fi 信号",
+ "software": "ソフトウェア",
+ "hardware": "ハードウェア",
+ "Checking for updates...": "アップデートを確認中...",
+ "This app is up to date": "アプリは最新です",
+ "Could not check for updates": "アップデートを確認できませんでした"
 }

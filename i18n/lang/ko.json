@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0}이(가) 응답하지 않습니다. PC의 Iruist에서 요청하면 휴대폰을 허용하고, 둘 다 같은 Wi-Fi인지 확인하세요.",
  "The secure connection to {0} failed.": "{0}과(와)의 보안 연결에 실패했습니다.",
  "Scan the QR code on the PC": "PC의 QR 코드 스캔",
- "Send report": "보고서 보내기"
+ "Send report": "보고서 보내기",
+ "Encoder": "인코더",
+ "Sent": "전송",
+ "Dropped": "누락",
+ "Wi-Fi signal": "Wi-Fi 신호",
+ "software": "소프트웨어",
+ "hardware": "하드웨어",
+ "Checking for updates...": "업데이트 확인 중...",
+ "This app is up to date": "앱이 최신 버전입니다",
+ "Could not check for updates": "업데이트를 확인할 수 없음"
 }

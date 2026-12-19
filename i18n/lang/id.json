@@ -217,5 +217,13 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} tidak menjawab. Di Iruist pada PC, izinkan ponsel jika diminta, dan pastikan keduanya di Wi-Fi yang sama.",
  "The secure connection to {0} failed.": "Koneksi aman ke {0} gagal.",
  "Scan the QR code on the PC": "Pindai kode QR di PC",
- "Send report": "Kirim laporan"
+ "Send report": "Kirim laporan",
+ "Sent": "Terkirim",
+ "Dropped": "Terbuang",
+ "Wi-Fi signal": "Sinyal Wi-Fi",
+ "software": "perangkat lunak",
+ "hardware": "perangkat keras",
+ "Checking for updates...": "Mencari pembaruan...",
+ "This app is up to date": "Aplikasi sudah terbaru",
+ "Could not check for updates": "Tidak bisa memeriksa pembaruan"
 }

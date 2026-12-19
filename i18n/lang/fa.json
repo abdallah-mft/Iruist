@@ -224,5 +224,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} پاسخ نمی‌دهد. در Iruist روی رایانه، اگر پرسید به گوشی‌ها اجازه دهید و مطمئن شوید هر دو روی یک Wi-Fi هستند.",
  "The secure connection to {0} failed.": "اتصال امن به {0} ناموفق بود.",
  "Scan the QR code on the PC": "کد QR روی رایانه را اسکن کنید",
- "Send report": "ارسال گزارش"
+ "Send report": "ارسال گزارش",
+ "Encoder": "رمزگذار",
+ "Sent": "ارسال‌شده",
+ "Dropped": "ازدست‌رفته",
+ "Wi-Fi signal": "سیگنال Wi-Fi",
+ "software": "نرم‌افزاری",
+ "hardware": "سخت‌افزاری",
+ "Checking for updates...": "در حال بررسی به‌روزرسانی...",
+ "This app is up to date": "برنامه به‌روز است",
+ "Could not check for updates": "بررسی به‌روزرسانی ممکن نشد"
 }

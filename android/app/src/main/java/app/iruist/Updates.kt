@@ -55,12 +55,28 @@ object Updates {
             setRequestProperty("User-Agent", "Iruist-android")
         }
 
-    /** At most one network check every 12 hours; the last answer is remembered in between. */
-    suspend fun check(ctx: Context) = withContext(Dispatchers.IO) {
-        val mine = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: return@withContext
+    /** Answer of the last check the user asked for: null, "checking", "current", "failed". */
+    private val _manual = MutableStateFlow<String?>(null)
+    val manual: StateFlow<String?> = _manual
+
+    /** "Check for updates": asks GitHub now, whatever the 12-hour limit says. */
+    suspend fun checkNow(ctx: Context) {
+        _manual.value = "checking"
+        val ok = check(ctx, force = true)
+        _manual.value = when {
+            !ok -> "failed"
+            _latest.value != null -> null
+            else -> "current"
+        }
+    }
+
+    /** At most one network check every 12 hours; the last answer is remembered in between. Returns false when GitHub could not be reached. */
+    suspend fun check(ctx: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        val mine = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: return@withContext false
         val prefs = ctx.getSharedPreferences("updates", Context.MODE_PRIVATE)
-        if (prefs.getString("tag", null) == null || System.currentTimeMillis() - prefs.getLong("at", 0) > 12 * 3600_000L) {
-            runCatching {
+        var ok = true
+        if (force || prefs.getString("tag", null) == null || System.currentTimeMillis() - prefs.getLong("at", 0) > 12 * 3600_000L) {
+            ok = runCatching {
                 val c = get(API).apply { setRequestProperty("Accept", "application/vnd.github+json") }
                 val r = c.inputStream.bufferedReader().use { JSONObject(it.readText()) }
                 val assets = r.getJSONArray("assets")
@@ -73,9 +89,10 @@ object Updates {
                     .putString("sums", asset("SHA256SUMS.txt"))
                     .putLong("at", System.currentTimeMillis())
                     .apply()
-            }
+            }.isSuccess
         }
         _latest.value = prefs.getString("tag", null)?.takeIf { newer(it, mine) }?.removePrefix("v")
+        ok
     }
 
     private fun openSite(ctx: Context) {

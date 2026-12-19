@@ -219,5 +219,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} nie odpowiada. W Iruist na komputerze zezwól telefonom, jeśli zapyta, i sprawdź, czy oba są w tej samej sieci Wi-Fi.",
  "The secure connection to {0} failed.": "Bezpieczne połączenie z {0} nie powiodło się.",
  "Scan the QR code on the PC": "Zeskanuj kod QR na komputerze",
- "Send report": "Wyślij raport"
+ "Send report": "Wyślij raport",
+ "Encoder": "Koder",
+ "Sent": "Wysłane",
+ "Dropped": "Utracone",
+ "Wi-Fi signal": "Sygnał Wi-Fi",
+ "software": "programowy",
+ "hardware": "sprzętowy",
+ "Checking for updates...": "Sprawdzanie aktualizacji...",
+ "This app is up to date": "Aplikacja jest aktualna",
+ "Could not check for updates": "Nie udało się sprawdzić aktualizacji"
 }

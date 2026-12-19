@@ -141,6 +141,22 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
                 style = T.body2.copy(color = C.accent, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
                 modifier = Modifier.clickable { openSite() }.padding(vertical = 6.dp),
             )
+            val manual by app.iruist.Updates.manual.collectAsState()
+            if (update == null) {
+                Text(
+                    when (manual) {
+                        "checking" -> tr("Checking for updates...")
+                        "current" -> tr("This app is up to date")
+                        "failed" -> tr("Could not check for updates")
+                        else -> tr("Check for updates")
+                    },
+                    style = T.body2.copy(
+                        color = if (manual == "failed") C.red else C.muted,
+                        textDecoration = if (manual == null || manual == "failed") androidx.compose.ui.text.style.TextDecoration.Underline else null,
+                    ),
+                    modifier = Modifier.clickable(enabled = manual != "checking") { scope.launch { app.iruist.Updates.checkNow(ctx.applicationContext) } }.padding(vertical = 6.dp),
+                )
+            }
             Text(
                 tr("Send report"),
                 style = T.body2.copy(color = C.muted, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),

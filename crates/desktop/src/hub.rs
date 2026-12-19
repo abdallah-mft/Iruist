@@ -666,15 +666,54 @@ async fn qr_svg(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap, 
         return axum::http::StatusCode::FORBIDDEN.into_response();
     }
     let url = hub.pair_link();
-    let svg = qrcode::QrCode::new(url.as_bytes())
-        .map(|c| {
-            c.render::<qrcode::render::svg::Color>()
-                .min_dimensions(220, 220)
-                .quiet_zone(true)
-                .build()
-        })
+    let svg = qrcode::QrCode::with_error_correction_level(url.as_bytes(), qrcode::EcLevel::M)
+        .map(|c| qr_sketch(&c))
         .unwrap_or_default();
     ([(header::CONTENT_TYPE, "image/svg+xml")], svg).into_response()
+}
+
+/// The pairing QR in the app's style: soft rounded modules in ink on cream, with the three
+/// corner eyes drawn as rounded squares in the accent color. Always dark on light, which
+/// every scanner reads, in both themes.
+fn qr_sketch(code: &qrcode::QrCode) -> String {
+    use std::fmt::Write;
+    let n = code.width();
+    let colors = code.to_colors();
+    let dark = |x: usize, y: usize| x < n && y < n && colors[y * n + x] == qrcode::Color::Dark;
+    let eye = |x: usize, y: usize| (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+    let q = 2.0; // quiet zone in modules; the page adds padding around it
+    let size = n as f64 + 2.0 * q;
+    let mut d = String::new();
+    for y in 0..n {
+        for x in 0..n {
+            if !dark(x, y) || eye(x, y) {
+                continue;
+            }
+            // Neighbors joined into one shape read as a pen line instead of loose dots.
+            let (px, py) = (x as f64 + q, y as f64 + q);
+            let r = 0.3;
+            let side = 1.0 - 2.0 * r;
+            let _ = write!(d, "M{:.2} {py}h{side:.2}a{r} {r} 0 0 1 {r} {r}v{side:.2}a{r} {r} 0 0 1 -{r} {r}h-{side:.2}a{r} {r} 0 0 1 -{r} -{r}v-{side:.2}a{r} {r} 0 0 1 {r} -{r}z", px + r);
+            if dark(x + 1, y) && !eye(x + 1, y) {
+                let _ = write!(d, "M{:.2} {py}h1v1h-1z", px + 0.5);
+            }
+            if dark(x, y + 1) && !eye(x, y + 1) {
+                let _ = write!(d, "M{px} {:.2}h1v1h-1z", py + 0.5);
+            }
+        }
+    }
+    let mut eyes = String::new();
+    for (ex, ey) in [(0usize, 0usize), (n - 7, 0), (0, n - 7)] {
+        let (x, y) = (ex as f64 + q, ey as f64 + q);
+        let _ = write!(
+            eyes,
+            r##"<rect x="{:.2}" y="{:.2}" width="6" height="6" rx="1.4" fill="none" stroke="#4A3DB5" stroke-width="1"/><rect x="{:.2}" y="{:.2}" width="3" height="3" rx="0.7" fill="#1E1B2E"/>"##,
+            x + 0.5, y + 0.5, x + 2.0, y + 2.0
+        );
+    }
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="240" height="240" shape-rendering="geometricPrecision"><rect width="{size}" height="{size}" fill="#FFFDF7"/><path d="{d}" fill="#1E1B2E"/>{eyes}</svg>"##
+    )
 }
 
 async fn ws_handler(
@@ -1004,5 +1043,15 @@ mod local_tests {
         assert!(!local_request(&lo, &req(Some("evil.example:47821"), Some("http://evil.example:47821"))));
         assert!(!local_request(&lo, &req(Some("127.0.0.1:47821"), Some("null"))));
         assert!(!local_request(&lan, &req(Some("127.0.0.1:47821"), None)));
+    }
+}
+
+#[cfg(test)]
+mod qr_tests {
+    #[test]
+    #[ignore]
+    fn write_qr_sketch() {
+        let c = qrcode::QrCode::with_error_correction_level(b"iruist://pair?h=192.168.1.20&p=47824&c=123456&n=DESKTOP-ABC&fp=efea4af21f352d6c800ec155e8190035a31d0baf2b7cbb5fcde9f93488f36a7a", qrcode::EcLevel::M).unwrap();
+        std::fs::write(std::env::var("QR_OUT").unwrap(), super::qr_sketch(&c)).unwrap();
     }
 }

@@ -221,5 +221,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} yanıt vermiyor. Bilgisayardaki Iruist sorarsa telefonlara izin verin ve ikisinin aynı Wi-Fi'de olduğunu kontrol edin.",
  "The secure connection to {0} failed.": "{0} ile güvenli bağlantı başarısız oldu.",
  "Scan the QR code on the PC": "Bilgisayardaki QR kodunu tarayın",
- "Send report": "Rapor gönder"
+ "Send report": "Rapor gönder",
+ "Encoder": "Kodlayıcı",
+ "Sent": "Gönderilen",
+ "Dropped": "Düşen",
+ "Wi-Fi signal": "Wi-Fi sinyali",
+ "software": "yazılım",
+ "hardware": "donanım",
+ "Checking for updates...": "Güncellemeler denetleniyor...",
+ "This app is up to date": "Uygulama güncel",
+ "Could not check for updates": "Güncellemeler denetlenemedi"
 }

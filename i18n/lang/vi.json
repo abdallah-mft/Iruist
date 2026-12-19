@@ -223,5 +223,14 @@
  "{0} does not answer. In Iruist on the PC, allow phones if it asks, and check both are on the same Wi-Fi.": "{0} không phản hồi. Trong Iruist trên PC, hãy cho phép điện thoại nếu được hỏi, và kiểm tra cả hai cùng một Wi-Fi.",
  "The secure connection to {0} failed.": "Kết nối bảo mật tới {0} thất bại.",
  "Scan the QR code on the PC": "Quét mã QR trên PC",
- "Send report": "Gửi báo cáo"
+ "Send report": "Gửi báo cáo",
+ "Encoder": "Bộ mã hóa",
+ "Sent": "Đã gửi",
+ "Dropped": "Bị rơi",
+ "Wi-Fi signal": "Tín hiệu Wi-Fi",
+ "software": "phần mềm",
+ "hardware": "phần cứng",
+ "Checking for updates...": "Đang kiểm tra cập nhật...",
+ "This app is up to date": "Ứng dụng đã mới nhất",
+ "Could not check for updates": "Không thể kiểm tra cập nhật"
 }

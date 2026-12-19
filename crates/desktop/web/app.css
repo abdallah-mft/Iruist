@@ -141,11 +141,13 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .stage { padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; min-width: 0; overflow-y: auto; }
 .stage .finder { width: min(100% - 8px, calc((100vh - 64px - 48px - 124px) * 16 / 9)); align-self: center; flex: none; }
 .under { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
-.readout { display: flex; flex-wrap: wrap; gap: 6px 28px; }
-.readout div { display: flex; flex-direction: column; min-width: 76px; }
+.readout { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px 20px; max-width: 900px; }
+.readout div { display: flex; flex-direction: column; min-width: 0; }
+.readout b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .readout span { color: var(--muted); font: 700 15px/1.2 var(--hand); }
 .readout b { font: 500 16px/24px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); }
 .readout b.dim { color: var(--faint); font-weight: 400; }
+.readout b.warn { color: var(--red); }
 .framing { display: flex; align-items: center; gap: 14px; }
 .map { position: relative; width: 120px; height: 68px; border: 2px solid var(--ink); border-radius: var(--wobble); background: var(--sunk); overflow: hidden; }
 .map .crop { position: absolute; border: 2.5px solid var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent);
@@ -174,7 +176,7 @@ body.desk { display: flex; flex-direction: column; overflow: hidden; }
 .nethelp li::before { content: none; }
 .nethelp b { color: var(--ink); }
 .qr { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.qr img { width: 196px; height: 196px; background: #fff; padding: 10px; }
+.qr img { width: 196px; height: 196px; background: #FFFDF7; padding: 8px; }
 .qr small { color: var(--muted); }
 @media (max-width: 960px) {
   .deskmain { grid-template-columns: 1fr; grid-auto-rows: max-content; overflow-y: auto; }
