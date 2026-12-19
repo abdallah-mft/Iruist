@@ -1,0 +1,37 @@
+[
+  {
+    "id": 1,
+    "description": "Iruist phone app: grant access, try a PC address, the scanner, Send report and Check for updates. Then Robo explores on its own.",
+    "crawlStage": "crawl",
+    "contextDescriptor": { "condition": "app_under_test_shown" },
+    "maxNumberOfRuns": 1,
+    "actions": [
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 3000 },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Allow camera and microphone" }] },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "While using the app" }] },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Allow" }] },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "While using the app" }] },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Allow" }] },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 6000 },
+
+      { "eventType": "VIEW_TEXT_CHANGED", "optional": true, "replacementText": "192.168.1.250", "elementDescriptors": [{ "className": "android.widget.EditText" }] },
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Connect" }] },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 12000 },
+      { "eventType": "PRESSED_BACK", "optional": true },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 2000 },
+
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Check for updates" }] },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 6000 },
+
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Send report" }] },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 3000 },
+      { "eventType": "PRESSED_BACK", "optional": true },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 2000 },
+
+      { "eventType": "VIEW_CLICKED", "optional": true, "elementDescriptors": [{ "text": "Scan the PC's QR code" }] },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 5000 },
+      { "eventType": "PRESSED_BACK", "optional": true },
+      { "eventType": "DELAYED_MESSAGE_POSTED", "delayTime": 2000 }
+    ]
+  }
+]
