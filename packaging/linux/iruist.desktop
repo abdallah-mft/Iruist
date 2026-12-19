@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Iruist
+GenericName=Phone webcam
+Comment=Use your phone as a webcam and microphone
+Exec=iruist
+Icon=iruist
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=webcam;camera;phone;android;microphone;
+StartupWMClass=iruist

@@ -1,0 +1,15 @@
+Package: iruist
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Iruist <https://github.com/abdallah-mft/Iruist/issues>
+Installed-Size: @SIZE@
+Depends: @SHLIBDEPS@, libavcodec64 | libavcodec63 | libavcodec62 | libavcodec61 | libavcodec60 | libavcodec59 | libavcodec58, gstreamer1.0-libav, gstreamer1.0-plugins-bad, pulseaudio-utils, curl, pkexec | policykit-1, xdg-utils, libayatana-appindicator3-1 | libappindicator3-1
+Recommends: v4l2loopback-dkms, adb, android-sdk-platform-tools-common
+Section: video
+Priority: optional
+Homepage: https://iruist.w-meftah.workers.dev
+Description: Use your Android phone as a webcam and microphone
+ Iruist streams the phone camera and microphone to this PC over Wi-Fi or USB.
+ Call apps (Zoom, Meet, Teams, Discord, OBS, browsers) see "Iruist Camera"
+ and "Iruist Microphone". Full manual camera control, up to 4K at 60 fps,
+ background blur, color looks and a camera bubble. Free and open source.

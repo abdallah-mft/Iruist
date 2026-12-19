@@ -1,6 +1,6 @@
-# Tests on clean machines: the Windows installer on a fresh Windows, and the phone app on
-# several Android versions. Only tests: release files are built and signed on the
-# maintainer's PC, so phones keep updating with the same key.
+# Tests on clean machines: the Windows installer on a fresh Windows, the Linux package on
+# several distributions, and the phone app on several Android versions. Only tests: release
+# files are built and signed on the maintainer's PC, so phones keep updating with the same key.
 name: test
 
 on:
@@ -141,6 +141,129 @@ jobs:
           name: windows-logs-${{ matrix.os }}
           path: logs
           if-no-files-found: ignore
+
+  linux-build:
+    name: Linux package
+    runs-on: ubuntu-latest
+    # The oldest supported system: the package then runs on Ubuntu 22.04, Debian 12 and later.
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    steps:
+      - name: Tools for checkout
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates curl
+
+      - uses: actions/checkout@v4
+
+      - name: Dependencies
+        run: DEBIAN_FRONTEND=noninteractive sh scripts/linux-deps.sh
+
+      - name: Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Unit tests
+        run: cargo test --release --workspace
+
+      - name: Package
+        run: sh scripts/package-deb.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: dist/iruist_*_amd64.deb
+
+  linux-distros:
+    name: Linux package on ${{ matrix.image }}
+    needs: linux-build
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu:22.04, ubuntu:24.04, debian:12, debian:13, linuxmintd/mint22-amd64, kalilinux/kali-rolling]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-deb
+          path: dist
+
+      - name: Install and start
+        run: sh .github/scripts/linux-smoke.sh
+
+  linux:
+    name: Linux camera, microphone and window (${{ matrix.os }})
+    needs: linux-build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-deb
+          path: dist
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the package, the camera module and test tools
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ./dist/iruist_*_amd64.deb \
+            linux-headers-$(uname -r) v4l2loopback-dkms pulseaudio ffmpeg xvfb v4l-utils
+
+      - name: Set up the camera
+        run: |
+          sudo /usr/lib/iruist/iruist-camera-setup
+          v4l2-ctl --list-devices
+          dev=/dev/$(basename "$(dirname "$(grep -lx 'Iruist Camera' /sys/class/video4linux/*/name)")")
+          sudo chmod 666 "$dev"
+          echo "CAM=$dev" >> "$GITHUB_ENV"
+
+      - name: A phone's video reaches apps through Iruist Camera
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          iruist --headless > app.log 2>&1 &
+          sleep 3
+          pactl list short sources | grep iruist_mic
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 4 -c:v libx264 -profile:v high -bf 0 \
+            -pix_fmt yuv420p -x264-params aud=1:keyint=30 -f h264 test.h264
+          node .github/scripts/fake-phone.mjs test.h264 20 &
+          sleep 2
+          # The test picture is bright color bars; the "waiting" card and black are dark.
+          ffmpeg -loglevel error -f v4l2 -i "$CAM" -t 8 -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=yavg.txt" -f null -
+          frames=$(grep -c YAVG yavg.txt)
+          bright=$(awk -F= '/YAVG/ && $2 > 80 {n++} END {print n+0}' yavg.txt)
+          echo "frames read: $frames, frames showing the phone picture: $bright"
+          test "$frames" -ge 60 && test "$bright" -ge 30
+          kill %1
+
+      - name: The window starts
+        run: |
+          xvfb-run -a -s "-screen 0 1400x900x24" sh -c 'iruist > gui.log 2>&1 & sleep 10; ffmpeg -loglevel error -f x11grab -video_size 1400x900 -i "$DISPLAY" -frames:v 1 window.png; kill -0 $! && kill $!'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-logs-${{ matrix.os }}
+          path: |
+            app.log
+            gui.log
+            window.png
+            yavg.txt
 
   android-build:
     name: Phone app build

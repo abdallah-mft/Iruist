@@ -1,7 +1,8 @@
 //! H.264 decoding with the system's libavcodec (FFmpeg), loaded at run time.
 //!
 //! Loading it instead of linking means one package works with whichever FFmpeg the
-//! distribution ships (libavcodec 58 to 62: Debian 11 to 13, Ubuntu 22.04 to 26.04).
+//! distribution ships (libavcodec 58 to 64: Ubuntu 22.04 and later, Debian 12 and later,
+//! rolling ones like Kali).
 //! Only functions and struct fields that have kept their shape across all of those
 //! versions are used: the packet's data and size, the frame's planes, strides, size and
 //! pixel format. Everything else goes through the options API by name.
@@ -15,7 +16,9 @@ use libloading::Library;
 use crate::render::Yuv;
 
 /// libavcodec sonames to try, newest first.
-const LIBS: [&str; 6] = [
+const LIBS: [&str; 8] = [
+    "libavcodec.so.64",
+    "libavcodec.so.63",
     "libavcodec.so.62",
     "libavcodec.so.61",
     "libavcodec.so.60",

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Sets up "Iruist Camera", a v4l2loopback virtual webcam, now and at every boot.
+# Runs as root: from the package's postinst, or from the app through pkexec.
+# A second device ("Virtual Camera") stays free for other apps, such as OBS.
+set -e
+LABEL="Iruist Camera"
+OPTIONS='options v4l2loopback devices=2 exclusive_caps=1,1 card_label="Iruist Camera","Virtual Camera"'
+
+has_camera() {
+    grep -qsx "$LABEL" /sys/class/video4linux/*/name
+}
+
+if ! modinfo v4l2loopback >/dev/null 2>&1; then
+    echo "The v4l2loopback kernel module is missing." >&2
+    echo "Install it with: sudo apt install v4l2loopback-dkms (it needs the headers of your kernel)." >&2
+    exit 2
+fi
+
+mkdir -p /etc/modules-load.d /etc/modprobe.d
+echo v4l2loopback > /etc/modules-load.d/iruist.conf
+echo "$OPTIONS" > /etc/modprobe.d/iruist.conf
+
+has_camera && exit 0
+if lsmod | grep -q '^v4l2loopback '; then
+    # Loaded by another app without our device: add one when the tool can, else reload.
+    if command -v v4l2loopback-ctl >/dev/null 2>&1 && v4l2loopback-ctl add -n "$LABEL" -x 1 >/dev/null 2>&1 && has_camera; then
+        exit 0
+    fi
+    if ! modprobe -r v4l2loopback 2>/dev/null; then
+        echo "Another app is using a virtual camera (OBS?). Close it and try again, or restart the computer." >&2
+        exit 3
+    fi
+fi
+modprobe v4l2loopback
+has_camera

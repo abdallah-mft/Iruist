@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    # The virtual camera: loaded now and at every boot. Skipped quietly when the kernel
+    # module is not built yet; the app offers "Set up camera" then.
+    /usr/lib/iruist/iruist-camera-setup >/dev/null 2>&1 || true
+
+    # Phones connect on TCP 47824 (TLS, a pairing code is needed) and find the PC with
+    # mDNS (UDP 5353). Open both when a firewall is on; most desktops have none.
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+        ufw allow 47824/tcp comment Iruist >/dev/null 2>&1 || true
+        ufw allow 5353/udp comment Iruist >/dev/null 2>&1 || true
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        firewall-cmd -q --permanent --add-port=47824/tcp || true
+        firewall-cmd -q --permanent --add-service=mdns || true
+        firewall-cmd -q --reload || true
+    fi
+fi

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    rm -f /etc/modules-load.d/iruist.conf /etc/modprobe.d/iruist.conf
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+        ufw delete allow 47824/tcp >/dev/null 2>&1 || true
+        ufw delete allow 5353/udp >/dev/null 2>&1 || true
+    fi
+    if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+        firewall-cmd -q --permanent --remove-port=47824/tcp || true
+        firewall-cmd -q --permanent --remove-service=mdns || true
+        firewall-cmd -q --reload || true
+    fi
+fi
