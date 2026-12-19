@@ -245,16 +245,25 @@ jobs:
           node .github/scripts/fake-phone.mjs test.h264 20 &
           sleep 2
           # The test picture is bright color bars; the "waiting" card and black are dark.
-          ffmpeg -loglevel error -f v4l2 -i "$CAM" -t 8 -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=yavg.txt" -f null -
+          # Wall-clock timestamps: the first frame is the black one written at startup, and
+          # its own timestamp would make -t count from then.
+          ffmpeg -loglevel error -use_wallclock_as_timestamps 1 -f v4l2 -i "$CAM" -t 8 \
+            -vf "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=yavg.txt" -f null -
           frames=$(grep -c YAVG yavg.txt)
           bright=$(awk -F= '/YAVG/ && $2 > 80 {n++} END {print n+0}' yavg.txt)
           echo "frames read: $frames, frames showing the phone picture: $bright"
-          test "$frames" -ge 60 && test "$bright" -ge 30
-          kill %1
+          # 8 s at 30 fps, less the first second or so before the phone's next keyframe.
+          if [ "$frames" -lt 150 ] || [ "$bright" -lt 150 ]; then exit 1; fi
+          # Stop the app (job 1) and the fake phone (job 2): the window below is a second
+          # copy, which needs the ports this one holds.
+          kill %1 %2 2>/dev/null || true
+          wait || true
 
       - name: The window starts
         run: |
-          xvfb-run -a -s "-screen 0 1400x900x24" sh -c 'iruist > gui.log 2>&1 & sleep 10; ffmpeg -loglevel error -f x11grab -video_size 1400x900 -i "$DISPLAY" -frames:v 1 window.png; kill -0 $! && kill $!'
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11-utils
+          xvfb-run -a -s "-screen 0 1400x900x24" sh .github/scripts/linux-window.sh
+          cp ~/.local/share/Iruist/iruist.log app-window.log 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -262,8 +271,10 @@ jobs:
           name: linux-logs-${{ matrix.os }}
           path: |
             app.log
+            app-window.log
             gui.log
             window.png
+            window-tree.txt
             yavg.txt
 
   android-build:
