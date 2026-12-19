@@ -233,5 +233,6 @@
  "hardware": "硬件",
  "Checking for updates...": "正在检查更新...",
  "This app is up to date": "应用已是最新版本",
- "Could not check for updates": "无法检查更新"
+ "Could not check for updates": "无法检查更新",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "没有人在看，手机以低帧率运行以保持凉爽"
 }

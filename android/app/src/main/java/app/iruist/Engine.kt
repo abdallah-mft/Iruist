@@ -38,6 +38,8 @@ data class PreviewInfo(val width: Int = 1920, val height: Int = 1080, val rotati
  */
 object Engine {
     private const val TAG = "IruistEngine"
+    private const val STANDBY_FPS = 10
+    private const val STANDBY_KBPS = 800
     private lateinit var app: Context
     private val thread = HandlerThread("engine").apply { start() }
     val handler = Handler(thread.looper)
@@ -267,6 +269,12 @@ object Engine {
         _status.value = _status.value.copy(phase = Phase.Live)
         sentCodec = null
         needKey = true
+        // Each connection starts at full quality; the PC asks for standby again if needed.
+        if (standby) {
+            standby = false
+            abrKbps = 0
+            if (started) camera.update(captureParams())
+        }
         sendCaps()
         requestKeyframe()
     }
@@ -277,6 +285,20 @@ object Engine {
             // Keep sending frames: dropping them here breaks the reference chain and the
             // receiver would fail again and ask for another keyframe (a stutter loop).
             "kf" -> requestKeyframe()
+            // No app uses the camera and no PC window shows video: idle at a low rate.
+            "standby" -> {
+                val on = m.optBoolean("v")
+                if (on != standby) {
+                    standby = on
+                    Log.i(TAG, "standby $on")
+                    if (started) camera.update(captureParams())
+                    // Waking up: straight back to the full bitrate, not the slow climb.
+                    if (!on) abrKbps = 0
+                    link?.let { adaptBitrate(it, lastThermal) }
+                    encoder?.setBitrate(abrKbps.coerceAtLeast(300))
+                    if (!on) requestKeyframe()
+                }
+            }
             // The PC pressed Disconnect.
             "bye" -> disconnect()
             // Tap to focus/expose from the PC preview (frame coords; negative = back to auto).
@@ -356,7 +378,8 @@ object Engine {
 
     private fun captureParams(): CaptureParams {
         val s = _state.value
-        val fps = s.optInt("fps", 30)
+        // Standby: nobody watches on the PC, so a low rate keeps the phone cool.
+        val fps = s.optInt("fps", 30).let { if (standby) minOf(it, STANDBY_FPS) else it }
         val step = currentLens()?.chars?.get(android.hardware.camera2.CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 1f
         return CaptureParams(
             fps = fps,
@@ -524,6 +547,9 @@ object Engine {
 
     /** Bitrate the encoder runs at now (kbps); the user's setting is the ceiling. */
     @Volatile private var abrKbps = 0
+    /** Set by the PC while nothing watches the video. */
+    @Volatile private var standby = false
+    @Volatile private var lastThermal = 0
     private var goodSeconds = 0
 
     /**
@@ -538,7 +564,7 @@ object Engine {
             thermal >= PowerManager.THERMAL_STATUS_CRITICAL -> target * 4 / 10
             thermal >= PowerManager.THERMAL_STATUS_SEVERE -> target * 6 / 10
             else -> target
-        }
+        }.let { if (standby) minOf(it, STANDBY_KBPS) else it }
         if (abrKbps <= 0) abrKbps = cap
         val next = if (!s.optBoolean("abr", true)) cap else {
             val budget = target * 1000L / 8 / 8
@@ -564,6 +590,7 @@ object Engine {
                 val plugged = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
                 val temp = (battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10.0
                 val thermal = app.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: 0
+                lastThermal = thermal
                 val enc = encoder
                 // Wi-Fi signal for the PC's diagnostics; the network name is never read.
                 @Suppress("DEPRECATION")
@@ -576,6 +603,7 @@ object Engine {
                     .put("hw", if (enc?.hardware == true) "prefer-hardware" else "software")
                     .put("battery", level).put("charging", plugged).put("tempC", temp).put("thermal", thermal)
                     .put("rtt", l.rttMs.toDouble()).put("kbps", abrKbps)
+                    .put("standby", standby)
                     .put("rssi", wifi?.rssi).put("freq", wifi?.frequency).put("wifiMbps", wifi?.linkSpeed)))
             }
             sentFrames = 0

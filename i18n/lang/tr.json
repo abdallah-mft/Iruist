@@ -230,5 +230,6 @@
  "hardware": "donanım",
  "Checking for updates...": "Güncellemeler denetleniyor...",
  "This app is up to date": "Uygulama güncel",
- "Could not check for updates": "Güncellemeler denetlenemedi"
+ "Could not check for updates": "Güncellemeler denetlenemedi",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Kimse izlemiyor, bu yüzden telefon serin kalmak için düşük hızda çalışıyor"
 }

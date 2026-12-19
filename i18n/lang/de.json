@@ -225,5 +225,6 @@
  "hardware": "Hardware",
  "Checking for updates...": "Suche nach Updates...",
  "This app is up to date": "Die App ist aktuell",
- "Could not check for updates": "Updates konnten nicht geprüft werden"
+ "Could not check for updates": "Updates konnten nicht geprüft werden",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Niemand schaut zu, daher läuft das Handy mit niedriger Rate, um kühl zu bleiben"
 }

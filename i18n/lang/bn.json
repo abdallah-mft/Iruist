@@ -233,5 +233,6 @@
  "hardware": "হার্ডওয়্যার",
  "Checking for updates...": "আপডেট খোঁজা হচ্ছে...",
  "This app is up to date": "অ্যাপটি আপ টু ডেট",
- "Could not check for updates": "আপডেট খোঁজা যায়নি"
+ "Could not check for updates": "আপডেট খোঁজা যায়নি",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "কেউ দেখছে না, তাই ফোন ঠান্ডা থাকতে কম হারে চলছে"
 }

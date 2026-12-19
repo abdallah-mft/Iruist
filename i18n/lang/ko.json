@@ -233,5 +233,6 @@
  "hardware": "하드웨어",
  "Checking for updates...": "업데이트 확인 중...",
  "This app is up to date": "앱이 최신 버전입니다",
- "Could not check for updates": "업데이트를 확인할 수 없음"
+ "Could not check for updates": "업데이트를 확인할 수 없음",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "보는 사람이 없어 휴대폰이 열을 줄이려고 낮은 속도로 동작합니다"
 }

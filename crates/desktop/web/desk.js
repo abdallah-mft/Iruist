@@ -203,6 +203,7 @@ function renderStats(s) {
   tally.classList.toggle('waiting', !!s.vcam_in_use && !s.streaming);
   tally.querySelector('.txt').textContent = t(!s.vcam ? 'Camera not installed' : live ? 'Live' : s.vcam_in_use ? 'App waiting for phone' : 'Camera idle');
   tally.title = t(s.vcam_in_use ? 'An app (Zoom, OBS, CameraThing...) has the Iruist camera open' : 'No app is using the Iruist camera');
+  if (s.connected && ps.standby && !s.vcam_in_use) tally.title = t('Nobody is watching, so the phone runs at a low rate to stay cool');
   // Phone heat: Android thermal status 3+ (severe) means it lowers quality to cool down.
   const hot = s.connected && (ps.thermal | 0) >= 3;
   $('#heat').hidden = !hot;

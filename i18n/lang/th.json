@@ -233,5 +233,6 @@
  "hardware": "ฮาร์ดแวร์",
  "Checking for updates...": "กำลังตรวจหาอัปเดต...",
  "This app is up to date": "แอปเป็นเวอร์ชันล่าสุด",
- "Could not check for updates": "ตรวจหาอัปเดตไม่ได้"
+ "Could not check for updates": "ตรวจหาอัปเดตไม่ได้",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "ไม่มีใครดูอยู่ โทรศัพท์จึงทำงานในอัตราต่ำเพื่อไม่ให้ร้อน"
 }

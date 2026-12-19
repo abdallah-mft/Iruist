@@ -222,5 +222,6 @@
  "hardware": "matériel",
  "Checking for updates...": "Recherche de mises à jour...",
  "This app is up to date": "L'app est à jour",
- "Could not check for updates": "Impossible de vérifier les mises à jour"
+ "Could not check for updates": "Impossible de vérifier les mises à jour",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Personne ne regarde, le téléphone tourne donc au ralenti pour rester frais"
 }

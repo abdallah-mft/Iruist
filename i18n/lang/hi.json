@@ -233,5 +233,6 @@
  "hardware": "हार्डवेयर",
  "Checking for updates...": "अपडेट खोजे जा रहे हैं...",
  "This app is up to date": "ऐप अप टू डेट है",
- "Could not check for updates": "अपडेट नहीं खोजे जा सके"
+ "Could not check for updates": "अपडेट नहीं खोजे जा सके",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "कोई नहीं देख रहा, इसलिए फ़ोन ठंडा रहने के लिए कम दर पर चल रहा है"
 }

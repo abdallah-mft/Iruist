@@ -233,5 +233,6 @@
  "hardware": "ハードウェア",
  "Checking for updates...": "アップデートを確認中...",
  "This app is up to date": "アプリは最新です",
- "Could not check for updates": "アップデートを確認できませんでした"
+ "Could not check for updates": "アップデートを確認できませんでした",
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "誰も見ていないため、スマホは低いレートで動作し発熱を抑えています"
 }

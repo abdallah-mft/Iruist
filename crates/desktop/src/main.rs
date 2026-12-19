@@ -220,6 +220,16 @@ async fn serve(args: Vec<String>, console: bool) -> anyhow::Result<()> {
     {
         let hub = hub.clone();
         tokio::spawn(async move {
+            let mut t = tokio::time::interval(std::time::Duration::from_secs(1));
+            loop {
+                t.tick().await;
+                hub.standby_tick();
+            }
+        });
+    }
+    {
+        let hub = hub.clone();
+        tokio::spawn(async move {
             let mut t = tokio::time::interval(std::time::Duration::from_secs(5));
             let mut n = 0u32;
             loop {

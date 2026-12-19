@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -59,6 +59,12 @@ pub struct Hub {
     meters: Mutex<Meters>,
     t0: Instant,
     next_id: AtomicU64,
+    /// Panel and bubble pages showing video right now (not minimized).
+    viewers: AtomicUsize,
+    /// The phone was told to idle at low frame rate because nobody watches.
+    standby: AtomicBool,
+    /// Since when nothing has watched the video (None = someone watches).
+    unwatched_since: Mutex<Option<Instant>>,
     /// When the last keyframe request went to the phone (hub clock, us).
     last_kf_us: AtomicU64,
     /// Camera settings changed since they were last saved for the connected phone.
@@ -162,6 +168,9 @@ impl Hub {
             }),
             t0: Instant::now(),
             next_id: AtomicU64::new(1),
+            viewers: AtomicUsize::new(0),
+            standby: AtomicBool::new(false),
+            unwatched_since: Mutex::new(None),
             last_kf_us: AtomicU64::new(0),
             settings_dirty: Default::default(),
             audio_cmd: Mutex::new(None),
@@ -336,6 +345,31 @@ impl Hub {
         drop(st);
         all.insert(name, Value::Object(mine));
         let _ = std::fs::write(self.phones_file(), Value::Object(all).to_string());
+    }
+
+    /// Once a second. With no app on the Iruist Camera and no panel or bubble showing video
+    /// for 20 s, the phone idles at a low frame rate and bitrate (less heat and battery).
+    /// It is back to full quality as soon as anything watches again.
+    pub fn standby_tick(&self) {
+        if self.phone.lock().unwrap().is_none() {
+            return;
+        }
+        let watched = self.viewers.load(Ordering::Relaxed) > 0 || self.shared.vcam_active.load(Ordering::Relaxed);
+        let mut since = self.unwatched_since.lock().unwrap();
+        if watched {
+            *since = None;
+            if self.standby.swap(false, Ordering::Relaxed) {
+                tracing::info!("standby: off, something watches the camera");
+                self.to_phone(Out::Text(r#"{"t":"standby","v":false}"#.into()));
+                self.request_keyframe();
+            }
+            return;
+        }
+        let at = *since.get_or_insert_with(Instant::now);
+        if at.elapsed() >= std::time::Duration::from_secs(20) && !self.standby.swap(true, Ordering::Relaxed) {
+            tracing::info!("standby: on, nothing has watched the camera for 20 s");
+            self.to_phone(Out::Text(r#"{"t":"standby","v":true}"#.into()));
+        }
     }
 
     /// A phone connected: bring back what it used last time.
@@ -828,6 +862,9 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
     let old = hub.phone.lock().unwrap().replace(Phone { id, tx, link, name: name.clone() });
     drop(old); // previous phone's session ends when its channel closes
     tracing::info!("phone connected: {name} via {link} ({addr})");
+    // A new connection starts at full quality, with 20 s for a window or app to look.
+    hub.standby.store(false, Ordering::Relaxed);
+    *hub.unwatched_since.lock().unwrap() = None;
     hub.restore_phone_settings(&name);
     let (mut sink, mut stream) = socket.split();
     if let Some(token) = token {
@@ -940,6 +977,16 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
     hub.request_keyframe();
     // A hidden (minimized) window pauses its video so it cannot fall behind.
     let mut video_on = true;
+    hub.viewers.fetch_add(1, Ordering::Relaxed);
+    struct Viewer(Arc<Hub>, bool);
+    impl Drop for Viewer {
+        fn drop(&mut self) {
+            if self.1 {
+                self.0.viewers.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+    }
+    let mut viewer = Viewer(hub.clone(), true);
     loop {
         tokio::select! {
             out = rx.recv() => {
@@ -1004,6 +1051,10 @@ async fn desk_session(hub: Arc<Hub>, socket: WebSocket) {
                             let on = m.get("on").and_then(Value::as_bool).unwrap_or(true);
                             if on && !video_on {
                                 hub.request_keyframe();
+                            }
+                            if on != viewer.1 {
+                                if on { hub.viewers.fetch_add(1, Ordering::Relaxed); } else { hub.viewers.fetch_sub(1, Ordering::Relaxed); }
+                                viewer.1 = on;
                             }
                             video_on = on;
                             continue;
