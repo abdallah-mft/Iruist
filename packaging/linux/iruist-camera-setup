@@ -1,19 +1,69 @@
 #!/bin/sh
 # Sets up "Iruist Camera", a v4l2loopback virtual webcam, now and at every boot.
-# Runs as root: from the package's postinst, or from the app through pkexec.
-# A second device ("Virtual Camera") stays free for other apps, such as OBS.
-set -e
+# Runs as root: from the app's Set up camera button (through pkexec), or by hand.
+#
+# The kernel module comes from the distribution (v4l2loopback-dkms, installed here when
+# missing). When that one does not build for the running kernel (Ubuntu 22.04's does not
+# build on kernel 6.8 and later), a pinned upstream release is downloaded, checked against
+# its SHA-256 and built with DKMS instead.
+#
+# --no-install: only configure and load what is there (the package's install script uses
+# this, since apt cannot run while dpkg is installing).
+set -u
 LABEL="Iruist Camera"
-OPTIONS='options v4l2loopback devices=2 exclusive_caps=1,1 card_label="Iruist Camera","Virtual Camera"'
+# A second device stays free for other apps, such as OBS.
+OPTIONS='options v4l2loopback devices=2 exclusive_caps=1,1 card_label="Iruist Camera,Virtual Camera"'
+UPSTREAM=0.15.4
+UPSTREAM_SHA256=21a17702648aa6a937b88a93bd71ef9f547815ead28719cafcfcc247396643dc
+UPSTREAM_URL="https://github.com/v4l2loopback/v4l2loopback/archive/refs/tags/v$UPSTREAM.tar.gz"
+export DEBIAN_FRONTEND=noninteractive
 
-has_camera() {
-    grep -qsx "$LABEL" /sys/class/video4linux/*/name
+say() { echo "iruist-camera-setup: $*" >&2; }
+has_camera() { grep -qsx "$LABEL" /sys/class/video4linux/*/name; }
+has_module() { modinfo v4l2loopback >/dev/null 2>&1; }
+
+install_distro_module() {
+    command -v apt-get >/dev/null 2>&1 || return 1
+    say "installing the kernel headers and v4l2loopback-dkms"
+    apt-get install -y "linux-headers-$(uname -r)" >&2 || say "no headers package for kernel $(uname -r)"
+    apt-get install -y v4l2loopback-dkms >&2
+    has_module
 }
 
-if ! modinfo v4l2loopback >/dev/null 2>&1; then
-    echo "The v4l2loopback kernel module is missing." >&2
-    echo "Install it with: sudo apt install v4l2loopback-dkms (it needs the headers of your kernel)." >&2
-    exit 2
+install_upstream_module() {
+    say "the distribution's module does not build for kernel $(uname -r): building v4l2loopback $UPSTREAM"
+    # A half-installed package would fail again in every later apt run.
+    if dpkg -s v4l2loopback-dkms >/dev/null 2>&1; then
+        apt-get remove -y v4l2loopback-dkms >&2 || dpkg --remove --force-remove-reinstreq v4l2loopback-dkms >&2
+    fi
+    apt-get install -y dkms curl >&2 || return 1
+    tmp=$(mktemp -d)
+    if ! curl -fsSL -o "$tmp/src.tar.gz" "$UPSTREAM_URL"; then
+        say "download failed: $UPSTREAM_URL"
+        rm -rf "$tmp"
+        return 1
+    fi
+    if ! echo "$UPSTREAM_SHA256  $tmp/src.tar.gz" | sha256sum -c --quiet -; then
+        say "the download does not match its checksum"
+        rm -rf "$tmp"
+        return 1
+    fi
+    rm -rf "/usr/src/v4l2loopback-$UPSTREAM"
+    tar -xzf "$tmp/src.tar.gz" -C /usr/src
+    rm -rf "$tmp"
+    dkms remove "v4l2loopback/$UPSTREAM" --all >/dev/null 2>&1
+    dkms add "v4l2loopback/$UPSTREAM" >&2 && dkms install "v4l2loopback/$UPSTREAM" >&2 && has_module
+}
+
+if ! has_module; then
+    if [ "${1:-}" = --no-install ]; then
+        say "the v4l2loopback module is not installed yet"
+        exit 2
+    fi
+    if ! install_distro_module && ! install_upstream_module; then
+        say "could not install the v4l2loopback module for kernel $(uname -r)"
+        exit 2
+    fi
 fi
 
 mkdir -p /etc/modules-load.d /etc/modprobe.d
@@ -27,9 +77,20 @@ if lsmod | grep -q '^v4l2loopback '; then
         exit 0
     fi
     if ! modprobe -r v4l2loopback 2>/dev/null; then
-        echo "Another app is using a virtual camera (OBS?). Close it and try again, or restart the computer." >&2
+        say "another app is using a virtual camera (OBS?). Close it and try again, or restart the computer."
         exit 3
     fi
 fi
-modprobe v4l2loopback
-has_camera
+if ! modprobe v4l2loopback; then
+    if mokutil --sb-state 2>/dev/null | grep -qi enabled; then
+        say "Secure Boot is on and the module's signing key is not enrolled yet."
+        say "Run: sudo mokutil --import /var/lib/shim-signed/mok/MOK.der (Ubuntu) or /var/lib/dkms/mok.pub (Debian),"
+        say "choose a password, restart, and pick Enroll MOK on the blue screen."
+        exit 5
+    fi
+    exit 1
+fi
+if ! has_camera; then
+    say "v4l2loopback is loaded but no device is named \"$LABEL\". Devices: $(cat /sys/class/video4linux/*/name 2>/dev/null | tr '\n' ';')"
+    exit 4
+fi

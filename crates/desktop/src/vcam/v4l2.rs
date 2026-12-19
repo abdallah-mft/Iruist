@@ -217,8 +217,10 @@ pub fn camera_registered() -> bool {
     find_device().is_some()
 }
 
-/// Loads the camera module now and at every boot (one password prompt). The script ships
-/// with the package; a developer checkout uses the one in the source tree.
+/// Installs and loads the camera module, now and at every boot (one password prompt; the
+/// first time it may build the module, which takes a few minutes). The script ships with
+/// the package; a developer checkout uses the one in the source tree. Its messages go to
+/// the log.
 pub fn setup_camera() {
     let script = [PathBuf::from(SETUP), PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/linux/iruist-camera-setup"))]
         .into_iter()
@@ -227,9 +229,17 @@ pub fn setup_camera() {
         tracing::warn!("camera setup: {SETUP} is missing");
         return;
     };
-    std::thread::spawn(move || match std::process::Command::new("pkexec").arg(&script).status() {
-        Ok(s) if s.success() => tracing::info!("camera setup done"),
-        Ok(s) => tracing::warn!("camera setup failed or was cancelled ({s})"),
+    std::thread::spawn(move || match std::process::Command::new("pkexec").arg(&script).output() {
+        Ok(o) => {
+            for line in String::from_utf8_lossy(&o.stderr).lines().filter(|l| l.starts_with("iruist-camera-setup")) {
+                tracing::info!("{line}");
+            }
+            if o.status.success() {
+                tracing::info!("camera setup done");
+            } else {
+                tracing::warn!("camera setup failed or was cancelled ({})", o.status);
+            }
+        }
         Err(e) => tracing::warn!("camera setup: pkexec: {e}"),
     });
 }

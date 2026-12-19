@@ -56,8 +56,13 @@ $('#camsetup').title = t(linux
   : 'Apps cannot see the Iruist camera yet. Registers it with Windows (one admin prompt)');
 $('#camsetup').onclick = () => {
   try { window.ipc.postMessage('camsetup'); } catch {}
-  // The admin or password prompt runs outside the page: look again a few times.
-  for (const t of [4000, 10000, 20000]) setTimeout(() => fetch('/info').then((r) => r.json()).then((v) => ($('#camsetup').hidden = v.camReady !== false)).catch(() => {}), t);
+  // The prompt runs outside the page, and on Linux the first setup may build the camera
+  // module: look again every 5 s for up to 5 minutes.
+  let tries = 0;
+  const look = setInterval(() => fetch('/info').then((r) => r.json()).then((v) => {
+    $('#camsetup').hidden = v.camReady !== false;
+    if (v.camReady !== false || ++tries >= 60) clearInterval(look);
+  }).catch(() => {}), 5000);
 };
 $('#bye').append(icon('x'), t('Disconnect'));
 $('#bye').onclick = () => conn.send({ t: 'bye' });
