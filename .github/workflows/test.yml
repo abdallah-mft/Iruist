@@ -261,8 +261,10 @@ jobs:
 
       - name: The window starts
         run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11-utils
-          xvfb-run -a -s "-screen 0 1400x900x24" sh .github/scripts/linux-window.sh
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11-utils dbus
+          # Inside a session bus, as on every desktop: without one, GTK waits for D-Bus
+          # calls to time out (25 s) before the window draws.
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" sh .github/scripts/linux-window.sh
           cp ~/.local/share/Iruist/iruist.log app-window.log 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4

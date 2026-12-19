@@ -9,7 +9,7 @@ luma() {
 iruist > gui.log 2>&1 &
 app=$!
 drawn=0
-for i in $(seq 1 20); do
+for i in $(seq 1 8); do    # 16 s at most
     sleep 2
     ffmpeg -loglevel error -y -f x11grab -video_size 1400x900 -i "$DISPLAY" -frames:v 1 window.png
     y=$(luma window.png)
