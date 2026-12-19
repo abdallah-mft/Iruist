@@ -229,7 +229,7 @@ jobs:
       - name: Set up the camera
         run: |
           sudo /usr/lib/iruist/iruist-camera-setup
-          v4l2-ctl --list-devices
+          sudo v4l2-ctl --list-devices
           dev=/dev/$(basename "$(dirname "$(grep -lx 'Iruist Camera' /sys/class/video4linux/*/name)")")
           sudo chmod 666 "$dev"
           echo "CAM=$dev" >> "$GITHUB_ENV"
