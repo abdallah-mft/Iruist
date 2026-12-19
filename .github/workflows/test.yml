@@ -14,15 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    name: Windows install and start (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  windows-build:
+    name: Windows package
+    runs-on: windows-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        # Server 2025 is built from Windows 11 24H2. Server 2022 (build 20348) is older, close to Windows 10 21H2.
-        os: [windows-latest, windows-2022]
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +41,27 @@ jobs:
       - name: Package
         shell: pwsh
         run: ./scripts/package.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-setup
+          path: dist/Iruist-Setup-*.exe
+
+  windows:
+    name: Windows install and start (${{ matrix.os }})
+    needs: windows-build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Server 2025 is built from Windows 11 24H2. Server 2022 (build 20348) is older, close to Windows 10 21H2.
+        os: [windows-latest, windows-2022]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-setup
+          path: dist
 
       - name: Install silently
         shell: pwsh
