@@ -7,3 +7,13 @@ btn.onclick = () => {
   paint();
 };
 paint();
+
+// Linux visitors get the Linux download as the main button.
+if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) {
+  const win = document.getElementById('dl-win'), linux = document.getElementById('dl-linux');
+  if (win && linux) {
+    win.classList.remove('btn-primary');
+    linux.classList.add('btn-primary');
+    linux.after(win);
+  }
+}

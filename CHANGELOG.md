@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0
+
+Iruist now runs on Linux.
+
+- Linux: a `.deb` package for Ubuntu 22.04, Debian 12 and newer, and systems based on them (Linux Mint, Pop!_OS, Zorin, elementary, Kali...).
+- Linux: the camera is **Iruist Camera**, a v4l2loopback device. Set up camera in the window installs and loads it after one password prompt. Where the distribution's module does not build (Ubuntu 22.04 on kernel 6.8 and later), it builds the upstream v4l2loopback 0.15.4 instead.
+- Linux: the phone microphone is **Iruist Microphone**, built in through PulseAudio or PipeWire. Nothing to install.
+- Linux: the package opens the phone port and discovery in ufw or firewalld when one is on.
+- Linux: start at login, in-app updates, USB mode with adb, background effects and the camera bubble work as on Windows. Video is decoded by the system's FFmpeg on the processor.
+- Phone: the "nothing found" hint no longer names Windows Firewall.
+- PC: the preview no longer stops when the web view has no hardware video decoder.
+
+Tested on:
+- The package installed and started on Ubuntu 22.04 and 24.04, Debian 12 and 13, Linux Mint 22 and Kali
+- A phone picture streamed through Iruist Camera and read back by ffmpeg on Ubuntu 22.04 and 24.04
+- The window and live preview under X11 (WebKitGTK 2.50)
+- Windows 11 and Windows Server 2025 and 2022, as before
+
 ## 1.0.0 (2026-12-19)
 
 The first stable release. No new features since 0.1.9: this version marks the app as complete and tested.
