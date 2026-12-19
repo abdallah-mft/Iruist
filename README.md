@@ -39,6 +39,9 @@ For the microphone, install the free [VB-Audio Cable](https://vb-audio.com/Cable
 - Floating camera bubble for screen recordings (Ctrl+Alt+B)
 - QR code or 6-digit pairing, and an encrypted, key-pinned connection on Wi-Fi
 - 20 languages, including Arabic, Persian and Urdu from right to left
+- Live phone stats on the PC: temperature, battery, encoder, dropped frames, Wi-Fi signal
+- The phone rests at a low frame rate while no app uses the camera, so it stays cool
+- Updates from inside the app, on the PC and the phone
 
 ## Native and light
 
@@ -69,9 +72,14 @@ The PC side is written in Rust: networking, encryption, video decoding, the virt
 - Turn off VPNs on both, or type the PC's address in the app. Iruist lists it under "Phone can't find this PC?".
 - Some antivirus apps (Avast, AVG) hold new unsigned programs for a scan the first time. Let the scan finish, or allow Iruist in the antivirus.
 
-## Help test it
+## Tested on
 
-Different phones and PCs behave differently. [TESTING.md](TESTING.md) has a 15-minute checklist and a report form.
+- Windows 11, and clean Windows Server 2025 and Server 2022 machines (close to Windows 10), on every change
+- Android 10 to 15 on emulators on every change, including Android without Google services
+- Real phones in Firebase Test Lab: Galaxy S22 and S22 Ultra (Android 16), Galaxy A14 5G, Galaxy S9 (Android 10), Pixel 5, and a tablet
+- A Xiaomi phone streaming to a real PC over Wi-Fi and USB
+
+Your phone not on the list? [TESTING.md](TESTING.md) has a 15-minute checklist and a report form. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limits
 
@@ -86,8 +94,6 @@ Different phones and PCs behave differently. [TESTING.md](TESTING.md) has a 15-m
 - Windows 10 (1809 or newer) or Windows 11, 64-bit
 - Android 10 or newer
 - Phone and PC on the same network, or a USB cable
-
-The camera works in apps that use DirectShow cameras. It does not appear in the Windows Camera app. Public Wi-Fi often blocks devices from seeing each other; use USB there.
 
 ## Build from source
 

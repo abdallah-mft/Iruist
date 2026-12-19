@@ -29,7 +29,7 @@ libloading = "0.9.1"
 anyhow = "1.0.105"
 futures-util = "0.3.34"
 dirs = "7.0.0"
-iruist-transport = { version = "0.1.0", path = "../transport" }
+iruist-transport = { path = "../transport" }
 bytes.workspace = true
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 wry = "0.58.2"

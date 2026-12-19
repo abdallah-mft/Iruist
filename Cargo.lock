@@ -1752,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "iruist-desktop"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1788,14 +1788,14 @@ dependencies = [
 
 [[package]]
 name = "iruist-eptz"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "iruist-proto",
 ]
 
 [[package]]
 name = "iruist-proto"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "postcard",
  "serde",
@@ -1804,7 +1804,7 @@ dependencies = [
 
 [[package]]
 name = "iruist-transport"
-version = "0.1.9"
+version = "1.0.0"
 dependencies = [
  "bytes",
  "iruist-proto",
