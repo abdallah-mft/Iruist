@@ -1,5 +1,5 @@
-//! Native app window (WebView2 via wry) plus tray icon. Closing the window
-//! quits the app.
+//! Native app window (wry: WebView2 on Windows, WebKitGTK on Linux) plus tray icon.
+//! Closing the window quits the app.
 
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
@@ -7,7 +7,6 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Icon as WindowIcon, WindowBuilder};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use wry::WebViewBuilderExtWindows;
 use wry::WebViewBuilder;
 
 enum UserEvent {
@@ -18,7 +17,8 @@ enum UserEvent {
     Desk(String),
     /// Message from the camera bubble page.
     Bubble(String),
-    /// Global hotkey pressed (see `HOTKEYS`).
+    /// Global hotkey pressed (Windows only, see `spawn_hotkeys`).
+    #[cfg_attr(not(windows), allow(dead_code))]
     Hotkey(i32),
 }
 
@@ -130,9 +130,54 @@ impl Default for BubbleSpot {
 /// WebView2 flags (all webviews of the app must share them). Measured: ~90 MB less RAM, mostly
 /// in the GPU process. Canvas video drawing stays GPU accelerated; only page raster is on CPU,
 /// which for this UI is tiny. The first entry keeps wry's defaults.
+#[cfg(windows)]
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --force-gpu-mem-available-mb=96 --disable-gpu-rasterization --renderer-process-limit=1 \
      --disable-background-networking";
+
+/// Environment the web engine reads at start. Call before the first window.
+pub fn prepare_env() {
+    // WebView2 keeps its profile next to the exe by default, and Program Files is read-only for
+    // the user: put it with the rest of our data.
+    #[cfg(windows)]
+    let (key, value) = ("WEBVIEW2_USER_DATA_FOLDER", crate::data_dir().join("WebView2").into_os_string());
+    // WebKitGTK draws a blank window with the NVIDIA driver unless its DMA-BUF renderer is off.
+    #[cfg(target_os = "linux")]
+    let (key, value) = ("WEBKIT_DISABLE_DMABUF_RENDERER", std::ffi::OsString::from("1"));
+    #[cfg(target_os = "linux")]
+    if !std::path::Path::new("/proc/driver/nvidia").exists() {
+        return;
+    }
+    if std::env::var_os(key).is_none() {
+        // SAFETY: called at start, before the runtime and any webview: no other thread reads
+        // the environment yet.
+        unsafe { std::env::set_var(key, value) };
+    }
+}
+
+/// A webview with the settings every window of the app shares.
+fn web_builder<'a>() -> WebViewBuilder<'a> {
+    let b = WebViewBuilder::new();
+    #[cfg(windows)]
+    let b = {
+        use wry::WebViewBuilderExtWindows;
+        b.with_additional_browser_args(BROWSER_ARGS)
+    };
+    b
+}
+
+/// Puts the webview in the window: a child window on Windows, the window's GTK box on Linux
+/// (which works on Wayland as well as X11).
+fn attach(b: WebViewBuilder, window: &tao::window::Window) -> wry::Result<wry::WebView> {
+    #[cfg(windows)]
+    return b.build(window);
+    #[cfg(target_os = "linux")]
+    {
+        use tao::platform::unix::WindowExtUnix;
+        use wry::WebViewBuilderExtUnix;
+        b.build_gtk(window.default_vbox().expect("tao windows have a GTK box"))
+    }
+}
 
 /// Smallest and largest bubble side, logical px. Largest is also capped to 80% of the screen height.
 const BUBBLE_MIN: f64 = 120.0;
@@ -219,7 +264,7 @@ fn open_bubble(
     url: &str,
     spot: &BubbleSpot,
 ) -> anyhow::Result<BubbleWin> {
-    let mut b = WindowBuilder::new()
+    let b = WindowBuilder::new()
         .with_title("Iruist camera bubble")
         .with_decorations(false)
         .with_transparent(true)
@@ -230,10 +275,15 @@ fn open_bubble(
         .with_position(tao::dpi::PhysicalPosition::new(spot.x, spot.y))
         .with_window_icon(WindowIcon::from_rgba(icon_rgba(64), 64, 64).ok());
     #[cfg(windows)]
-    {
+    let b = {
         use tao::platform::windows::WindowBuilderExtWindows;
-        b = b.with_skip_taskbar(true).with_undecorated_shadow(false);
-    }
+        b.with_skip_taskbar(true).with_undecorated_shadow(false)
+    };
+    #[cfg(target_os = "linux")]
+    let b = {
+        use tao::platform::unix::WindowBuilderExtUnix;
+        b.with_skip_taskbar(true)
+    };
     let window = b.build(target)?;
     // Keep it on screen if the monitor layout changed since last time.
     if let Some(m) = window.current_monitor().or_else(|| window.primary_monitor()) {
@@ -248,8 +298,7 @@ fn open_bubble(
     }
     clip_bubble(&window, &spot.shape);
     let _ = window.set_ignore_cursor_events(spot.through);
-    let webview = WebViewBuilder::new()
-        .with_additional_browser_args(BROWSER_ARGS)
+    let webview = web_builder()
         .with_url(url)
         .with_transparent(true)
         .with_background_color((0, 0, 0, 0))
@@ -258,8 +307,8 @@ fn open_bubble(
         .with_navigation_handler(|u| u.starts_with(LOCAL_PAGES))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = proxy.send_event(UserEvent::Bubble(req.body().clone()));
-        })
-        .build(&window)?;
+        });
+    let webview = attach(webview, &window)?;
     Ok(BubbleWin { window, webview })
 }
 
@@ -290,56 +339,8 @@ fn icon_rgba(size: u32) -> Vec<u8> {
     }
 }
 
-const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-/// Start with Windows (current user, no admin): a Run entry that opens Iruist in the tray.
-#[cfg(windows)]
-fn set_autostart(on: bool) {
-    use windows::core::PCWSTR;
-    use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
-    let key = wide(RUN_KEY);
-    let name = wide("Iruist");
-    unsafe {
-        if on {
-            let Ok(exe) = std::env::current_exe() else { return };
-            let cmd = wide(&format!("\"{}\" --tray", exe.display()));
-            let _ = RegSetKeyValueW(
-                HKEY_CURRENT_USER,
-                PCWSTR(key.as_ptr()),
-                PCWSTR(name.as_ptr()),
-                REG_SZ.0,
-                Some(cmd.as_ptr() as *const _),
-                (cmd.len() * 2) as u32,
-            );
-        } else {
-            let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()));
-        }
-    }
-}
-
-#[cfg(windows)]
-fn autostart_on() -> bool {
-    use windows::core::PCWSTR;
-    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_SZ};
-    let key = wide(RUN_KEY);
-    let name = wide("Iruist");
-    let mut size = 0u32;
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, PCWSTR(key.as_ptr()), PCWSTR(name.as_ptr()), RRF_RT_REG_SZ, None, None, Some(&mut size)).is_ok() }
-}
-
-#[cfg(not(windows))]
-fn set_autostart(_: bool) {}
-#[cfg(not(windows))]
-fn autostart_on() -> bool {
-    false
-}
-
 fn tell_autostart(webview: &wry::WebView) {
-    let _ = webview.evaluate_script(&format!("window.__iruistAutostart && window.__iruistAutostart({})", autostart_on()));
+    let _ = webview.evaluate_script(&format!("window.__iruistAutostart && window.__iruistAutostart({})", crate::os::autostart_on()));
 }
 
 /// Pages the windows may show; anything else is refused.
@@ -373,16 +374,15 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
         .with_visible(!start_hidden)
         .build(&event_loop)?;
     let p3 = event_loop.create_proxy();
-    let webview = WebViewBuilder::new()
-        .with_additional_browser_args(BROWSER_ARGS)
+    let webview = web_builder()
         .with_url(url)
         .with_background_color((11, 15, 29, 255))
         .with_devtools(cfg!(debug_assertions))
         .with_navigation_handler(|u| u.starts_with(LOCAL_PAGES))
         .with_ipc_handler(move |req: wry::http::Request<String>| {
             let _ = p3.send_event(UserEvent::Desk(req.body().clone()));
-        })
-        .build(&window)?;
+        });
+    let webview = attach(webview, &window)?;
     let main_id = window.id();
     let proxy = event_loop.create_proxy();
     let mut spot = load_spot();
@@ -391,8 +391,14 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
 
     let menu = Menu::new();
     let show = MenuItem::new("Open Iruist", true, None);
-    let bub = MenuItem::new("Camera bubble\tCtrl+Alt+B", true, None);
-    let through = CheckMenuItem::new("Bubble click-through\tCtrl+Alt+P", true, spot.through, None);
+    // The global hotkeys exist on Windows only (Wayland gives apps no global keys).
+    let (bub_label, through_label) = if cfg!(windows) {
+        ("Camera bubble\tCtrl+Alt+B", "Bubble click-through\tCtrl+Alt+P")
+    } else {
+        ("Camera bubble", "Bubble click-through")
+    };
+    let bub = MenuItem::new(bub_label, true, None);
+    let through = CheckMenuItem::new(through_label, true, spot.through, None);
     let quit = MenuItem::new("Quit", true, None);
     menu.append_items(&[&show, &bub, &through, &PredefinedMenuItem::separator(), &quit])?;
     let (show_id, bub_id, through_id, quit_id) = (show.id().clone(), bub.id().clone(), through.id().clone(), quit.id().clone());
@@ -425,6 +431,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 save_spot(&spot);
                 bubble.take();
                 tray.take();
+                crate::audio::shutdown();
                 *flow = ControlFlow::Exit;
             }
             Event::WindowEvent { window_id, event: WindowEvent::Resized(sz), .. } if window_id == main_id => {
@@ -462,6 +469,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 save_spot(&spot);
                 bubble.take();
                 tray.take();
+                crate::audio::shutdown();
                 *flow = ControlFlow::Exit;
             }
             Event::UserEvent(UserEvent::Menu(e)) if e.id == bub_id => toggle_bubble = true,
@@ -475,7 +483,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 tell_autostart(&webview);
             }
             Event::UserEvent(UserEvent::Desk(m)) if m.starts_with("autostart:") => {
-                set_autostart(m == "autostart:on");
+                crate::os::set_autostart(m == "autostart:on");
                 tell_autostart(&webview);
             }
             Event::UserEvent(UserEvent::Desk(m)) if m == "camsetup" => crate::vcam::setup_camera(),
@@ -486,9 +494,7 @@ pub fn run(base: String, instance: std::net::TcpListener, start_hidden: bool) ->
                 std::thread::spawn(crate::report::open);
             }
             Event::UserEvent(UserEvent::Desk(m)) if m == "logs" => {
-                // Explorer with the log selected, ready to attach to a bug report.
-                let log = crate::data_dir().join("iruist.log");
-                let _ = std::process::Command::new("explorer").arg(format!("/select,{}", log.display())).spawn();
+                crate::os::reveal(&crate::data_dir().join("iruist.log"));
             }
             Event::UserEvent(UserEvent::Bubble(m)) => {
                 if let Some(b) = &bubble {

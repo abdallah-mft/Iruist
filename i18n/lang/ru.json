@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "Сканировать QR-код ПК",
  "PC app and updates: {0}": "Программа для ПК и обновления: {0}",
  "Allow camera and microphone": "Разрешить камеру и микрофон",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Пока ничего не найдено. Проверьте, что Iruist запущен и разрешён в брандмауэре Windows.",
  "USB cable": "USB-кабель",
  "PC address, like {0}": "Адрес ПК, например {0}",
  "Pair with {0}": "Сопряжение с {0}",
@@ -234,5 +233,11 @@
  "Checking for updates...": "Проверка обновлений...",
  "This app is up to date": "Приложение обновлено",
  "Could not check for updates": "Не удалось проверить обновления",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Никто не смотрит, поэтому телефон работает с низкой частотой, чтобы не греться"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Никто не смотрит, поэтому телефон работает с низкой частотой, чтобы не греться",
+ "Start when you log in": "Запускать при входе в систему",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Приложения пока не видят камеру Iruist. Настраивает её (один запрос пароля)",
+ "Phone mic is \"{0}\" in your call apps": "В приложениях для звонков микрофон телефона называется «{0}»",
+ "Mic needs PulseAudio or PipeWire": "Микрофону нужен PulseAudio или PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Микрофон работает через PulseAudio или PipeWire (pactl), а их на этом ПК нет",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Пока ничего не найдено. Проверьте, что Iruist запущен на ПК и разрешён в его брандмауэре."
 }

@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "اسکن کد QR رایانه",
  "PC app and updates: {0}": "برنامه‌ی رایانه و به‌روزرسانی‌ها: {0}",
  "Allow camera and microphone": "اجازه به دوربین و میکروفون",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "هنوز چیزی پیدا نشد. بررسی کنید Iruist در حال اجراست و در دیوار آتش Windows مجاز است.",
  "USB cable": "کابل USB",
  "PC address, like {0}": "نشانی رایانه، مثلاً {0}",
  "Pair with {0}": "جفت‌سازی با {0}",
@@ -234,5 +233,11 @@
  "Checking for updates...": "در حال بررسی به‌روزرسانی...",
  "This app is up to date": "برنامه به‌روز است",
  "Could not check for updates": "بررسی به‌روزرسانی ممکن نشد",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "کسی تماشا نمی‌کند، پس گوشی با نرخ پایین کار می‌کند تا خنک بماند"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "کسی تماشا نمی‌کند، پس گوشی با نرخ پایین کار می‌کند تا خنک بماند",
+ "Start when you log in": "اجرا هنگام ورود به سیستم",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "برنامه‌ها هنوز دوربین Iruist را نمی‌بینند. آن را راه‌اندازی می‌کند (یک بار درخواست رمز عبور)",
+ "Phone mic is \"{0}\" in your call apps": "میکروفون گوشی در برنامه‌های تماس «{0}» است",
+ "Mic needs PulseAudio or PipeWire": "میکروفون به PulseAudio یا PipeWire نیاز دارد",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "میکروفون از طریق PulseAudio یا PipeWire (pactl) کار می‌کند که این رایانه ندارد",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "هنوز چیزی پیدا نشد. بررسی کنید Iruist روی رایانه در حال اجرا باشد و دیوار آتش آن اجازه دهد."
 }

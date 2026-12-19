@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "Quét mã QR trên máy tính",
  "PC app and updates: {0}": "Ứng dụng máy tính và bản cập nhật: {0}",
  "Allow camera and microphone": "Cho phép camera và micrô",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Chưa tìm thấy gì. Hãy kiểm tra Iruist đang chạy và được Windows Firewall cho phép.",
  "USB cable": "Cáp USB",
  "PC address, like {0}": "Địa chỉ máy tính, ví dụ {0}",
  "Pair with {0}": "Ghép nối với {0}",
@@ -233,5 +232,11 @@
  "Checking for updates...": "Đang kiểm tra cập nhật...",
  "This app is up to date": "Ứng dụng đã mới nhất",
  "Could not check for updates": "Không thể kiểm tra cập nhật",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Không ai đang xem, nên điện thoại chạy ở tốc độ thấp để giữ mát"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Không ai đang xem, nên điện thoại chạy ở tốc độ thấp để giữ mát",
+ "Start when you log in": "Khởi động khi đăng nhập",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Ứng dụng chưa thấy camera Iruist. Thiết lập camera (hỏi mật khẩu một lần)",
+ "Phone mic is \"{0}\" in your call apps": "Micro điện thoại có tên \"{0}\" trong ứng dụng gọi",
+ "Mic needs PulseAudio or PipeWire": "Micro cần PulseAudio hoặc PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Micro hoạt động qua PulseAudio hoặc PipeWire (pactl), máy tính này không có",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Chưa tìm thấy gì. Hãy kiểm tra Iruist đang chạy trên máy tính và được tường lửa của máy cho phép."
 }

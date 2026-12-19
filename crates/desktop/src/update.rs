@@ -1,10 +1,9 @@
 //! Update check against the GitHub releases of Iruist.
 //!
-//! Downloads go through the curl.exe that ships with Windows 10 1803 and later, so the
-//! app needs no HTTP client of its own. The installer is only run when its SHA-256 matches
-//! the SHA256SUMS.txt published with the same release.
+//! Downloads go through curl (part of Windows 10 1803 and later, a dependency of the Linux
+//! package), so the app needs no HTTP client of its own. The installer (setup .exe or .deb)
+//! is only run when its SHA-256 matches the SHA256SUMS.txt published with the same release.
 
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -14,7 +13,6 @@ use sha2::{Digest, Sha256};
 
 const API: &str = "https://api.github.com/repos/abdallah-mft/Iruist/releases/latest";
 pub const PAGE: &str = "https://github.com/abdallah-mft/Iruist/releases/latest";
-const NO_WINDOW: u32 = 0x0800_0000;
 /// Only files from this repository's releases are downloaded.
 const DOWNLOADS: &str = "https://github.com/abdallah-mft/Iruist/releases/download/";
 
@@ -41,10 +39,9 @@ pub fn last_check() -> &'static str {
 }
 
 fn curl(args: &[&str]) -> Option<Vec<u8>> {
-    let out = Command::new("curl.exe")
+    let out = crate::os::quiet(&mut Command::new(if cfg!(windows) { "curl.exe" } else { "curl" }))
         .args(["-fsSL", "-A", "Iruist-updater", "--retry", "2"])
         .args(args)
-        .creation_flags(NO_WINDOW)
         .output()
         .ok()?;
     out.status.success().then_some(out.stdout)
@@ -59,8 +56,24 @@ pub fn newer(a: &str, b: &str) -> bool {
     parse(a) > parse(b)
 }
 
+/// A copy that was not installed (the portable zip, a build from source) cannot replace
+/// itself: its update button opens the download page instead.
 fn portable() -> bool {
-    std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("portable.txt").exists())).unwrap_or(false)
+    let Ok(exe) = std::env::current_exe() else { return true };
+    if cfg!(windows) {
+        exe.parent().is_some_and(|d| d.join("portable.txt").exists())
+    } else {
+        !exe.starts_with("/usr/")
+    }
+}
+
+/// The release file this system installs: the Windows setup or the Debian package.
+fn is_installer(name: &str) -> bool {
+    if cfg!(windows) {
+        name.starts_with("Iruist-Setup-") && name.ends_with(".exe")
+    } else {
+        name.starts_with("iruist_") && name.ends_with("_amd64.deb")
+    }
 }
 
 /// Ask GitHub for the latest release. Returns true when a newer one was found.
@@ -95,7 +108,7 @@ fn check_from(current: &str) -> Option<bool> {
             .filter(|u| u.starts_with(DOWNLOADS) && !u.contains(".."))
             .map(String::from)
     };
-    let Some(setup) = find(&|n| n.starts_with("Iruist-Setup-") && n.ends_with(".exe")) else { return Some(false) };
+    let Some(setup) = find(&is_installer) else { return Some(false) };
     let sums = find(&|n| n == "SHA256SUMS.txt");
     let version = tag.trim_start_matches('v').to_string();
     tracing::info!("update check: {version} available");
@@ -134,10 +147,6 @@ fn sha256_file(p: &Path) -> Option<String> {
     Some(Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect())
 }
 
-fn open_url(url: &str) {
-    let _ = Command::new("explorer.exe").arg(url).spawn();
-}
-
 /// Download, verify and start the installer. Blocking: run off the async runtime.
 /// `changed` is called after every state change so the panel can redraw.
 pub fn install(changed: &dyn Fn()) {
@@ -147,7 +156,7 @@ pub fn install(changed: &dyn Fn()) {
     }
     // A portable copy is not installed anywhere: send the user to the download page.
     if portable() {
-        open_url(PAGE);
+        crate::os::open_url(PAGE);
         return;
     }
     set_state("downloading", "");
@@ -197,6 +206,7 @@ fn fetch_verified(u: &Update) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+#[cfg(windows)]
 fn run_installer(path: &Path) -> Result<(), String> {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -209,6 +219,23 @@ fn run_installer(path: &Path) -> Result<(), String> {
     }
     tracing::info!("update: installer started");
     Ok(())
+}
+
+/// apt installs the package (one password prompt from the desktop's polkit agent), then
+/// the new version starts and this one exits.
+#[cfg(target_os = "linux")]
+fn run_installer(path: &Path) -> Result<(), String> {
+    let status = Command::new("pkexec")
+        .args(["apt-get", "install", "-y"])
+        .arg(path)
+        .status()
+        .map_err(|_| "pkexec is missing: install the package by hand".to_string())?;
+    if !status.success() {
+        return Err("The update was not installed (password prompt cancelled?)".into());
+    }
+    tracing::info!("update: package installed, restarting");
+    let _ = Command::new("sh").args(["-c", "sleep 1; exec /usr/bin/iruist"]).spawn();
+    std::process::exit(0);
 }
 
 #[cfg(test)]

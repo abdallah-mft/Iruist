@@ -17,8 +17,10 @@ pub struct Model {
 }
 
 impl Model {
-    /// Call on a thread where COM is initialized (multithreaded).
+    /// Loads the model for use on the calling thread (COM is set up for it here).
     pub fn load(onnx: &[u8], shape: &[i64]) -> Result<Self> {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let stream = InMemoryRandomAccessStream::new()?;
         let writer = DataWriter::CreateDataWriter(&stream)?;
         writer.WriteBytes(onnx)?;

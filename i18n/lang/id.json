@@ -177,7 +177,6 @@
  "Scan the PC's QR code": "Pindai kode QR di PC",
  "PC app and updates: {0}": "Aplikasi PC dan pembaruan: {0}",
  "Allow camera and microphone": "Izinkan kamera dan mikrofon",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Belum ada yang ditemukan. Pastikan Iruist berjalan dan diizinkan di Windows Firewall.",
  "USB cable": "Kabel USB",
  "PC address, like {0}": "Alamat PC, misalnya {0}",
  "Pair with {0}": "Pasangkan dengan {0}",
@@ -226,5 +225,11 @@
  "Checking for updates...": "Mencari pembaruan...",
  "This app is up to date": "Aplikasi sudah terbaru",
  "Could not check for updates": "Tidak bisa memeriksa pembaruan",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Tidak ada yang menonton, jadi ponsel berjalan pelan agar tetap dingin"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Tidak ada yang menonton, jadi ponsel berjalan pelan agar tetap dingin",
+ "Start when you log in": "Mulai saat Anda masuk",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Aplikasi belum bisa melihat kamera Iruist. Menyiapkannya (sekali permintaan kata sandi)",
+ "Phone mic is \"{0}\" in your call apps": "Mikrofon ponsel bernama \"{0}\" di aplikasi panggilan Anda",
+ "Mic needs PulseAudio or PipeWire": "Mikrofon memerlukan PulseAudio atau PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Mikrofon bekerja melalui PulseAudio atau PipeWire (pactl), yang tidak ada di PC ini",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Belum ada yang ditemukan. Pastikan Iruist berjalan di PC dan diizinkan oleh firewall-nya."
 }

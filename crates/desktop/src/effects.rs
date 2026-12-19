@@ -202,9 +202,7 @@ impl Segmenter {
 }
 
 fn seg_loop(inner: Arc<(Mutex<SegState>, Condvar)>) {
-    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    let model = match crate::winml::Model::load(include_bytes!("../models/selfie_segmentation.onnx"), &[1, S as i64, S as i64, 3]) {
+    let model = match crate::segment::Model::load(include_bytes!("../models/selfie_segmentation.onnx"), &[1, S as i64, S as i64, 3]) {
         Ok(m) => {
             tracing::info!("background effect ready ({})", if m.gpu { "GPU" } else { "CPU" });
             m

@@ -1,25 +1,10 @@
-//! "Report a problem": opens a GitHub issue filled in with the version, Windows build and
+//! "Report a problem": opens a GitHub issue filled in with the version, the OS version and
 //! the end of the log. Addresses, the PC name and the user name are masked first, and the
 //! user still reviews everything on GitHub before sending it.
 
-use std::os::windows::process::CommandExt;
-use std::process::Command;
-
 const NEW_ISSUE: &str = "https://github.com/abdallah-mft/Iruist/issues/new";
-const NO_WINDOW: u32 = 0x0800_0000;
 /// Browsers and GitHub cut very long links: keep the log part small.
 const LOG_BUDGET: usize = 3500;
-
-fn windows_version() -> String {
-    Command::new("cmd")
-        .args(["/c", "ver"])
-        .creation_flags(NO_WINDOW)
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "unknown".into())
-}
 
 /// Replace IPv4 addresses with x.x.x.x.
 fn mask_ips(s: &str) -> String {
@@ -65,7 +50,7 @@ fn redact(s: &str) -> String {
     if let Some(pc) = hostname::get().ok().and_then(|h| h.into_string().ok()).filter(|h| h.len() > 2) {
         s = s.replace(&pc, "<pc>");
     }
-    if let Some(user) = std::env::var("USERNAME").ok().filter(|u| u.len() > 2) {
+    if let Some(user) = crate::os::user_name().filter(|u| u.len() > 2) {
         s = s.replace(&user, "<user>");
     }
     s
@@ -104,7 +89,7 @@ pub fn issue_url() -> String {
          ---\nIruist {}\n{}\n\n\
          <details><summary>End of the log (addresses and names masked, check before sending)</summary>\n\n```\n{}\n```\n</details>\n",
         env!("CARGO_PKG_VERSION"),
-        windows_version(),
+        crate::os::version(),
         log_tail(),
     );
     format!("{NEW_ISSUE}?labels=bug&body={}", encode(&body))
@@ -114,7 +99,7 @@ pub fn issue_url() -> String {
 pub fn open() {
     let url = issue_url();
     tracing::info!("report: opening a GitHub issue ({} chars)", url.len());
-    let _ = Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", &url]).spawn();
+    crate::os::open_url(&url);
 }
 
 #[cfg(test)]

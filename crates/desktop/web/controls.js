@@ -2,6 +2,9 @@
 
 import { t as tr, LANGS, setLang } from '/i18n.js';
 
+/** Set by the app on the page's <html>: a few labels differ on Linux. */
+const linux = document.documentElement.dataset.os === 'linux';
+
 export const MAX_ZOOM = 8;
 
 // ---------- connection ----------
@@ -601,12 +604,12 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
       toggle('__pair', 'Ask new phones for the code', (on) => raw({ t: 'pairRequired', on }), 'On Wi-Fi only. USB is trusted. Keep this on in public places'),
       h('div', { class: 'row btns' }, forgetBtn),
       langPicker(),
-      toggle('__autostart', 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
+      toggle('__autostart', linux ? 'Start when you log in' : 'Start with Windows', (on) => { try { window.ipc.postMessage(on ? 'autostart:on' : 'autostart:off'); } catch {} }, 'Waits in the tray until a phone connects'),
       h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Version'), verText),
       h('div', { class: 'row btns' }, checkBtn),
       h('div', { class: 'row btns' }, h('button', { type: 'button', class: 'btn', title: 'Open the folder with the app log, for bug reports', onclick: () => { try { window.ipc.postMessage('logs'); } catch {} } }, icon('folder'), 'Open logs'),
         h('button', { type: 'button', class: 'btn', title: 'Opens a GitHub issue with the version and the end of the log filled in. Addresses and names are masked, and you check it before sending', onclick: () => { try { window.ipc.postMessage('report'); } catch {} } }, icon('bug'), 'Report a problem')),
-      h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com'),
+      ...(linux ? [] : [h('p', { class: 'hint' }, 'Call apps then use the matching input, e.g. "CABLE Output". No virtual cable? Get the free VB-Audio Cable from vb-audio.com')]),
       );
       g.classList.add('pc');
       root.append(g);
@@ -733,7 +736,9 @@ export function pauseWhenHidden(conn, video) {
 
 /** `onFrame` runs for every decoded frame (pages redraw only then). */
 export function createVideo(conn, onFrame) {
-  let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0;
+  // `hw`: ask for the GPU decoder. Dropped for good when the engine has none and says so
+  // (WebKitGTK without a hardware decoder rejects the hint instead of ignoring it).
+  let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0, hw = true;
   function reset() {
     if (decoder && decoder.state !== 'closed') { try { decoder.close(); } catch {} }
     decoder = null;
@@ -741,10 +746,14 @@ export function createVideo(conn, onFrame) {
     if (!codec || !('VideoDecoder' in window)) return;
     const dec = new VideoDecoder({
       output: (f) => { if (frame) frame.close(); frame = f; lastAt = performance.now(); onFrame && onFrame(); },
-      error: () => { if (decoder === dec) setTimeout(() => { if (decoder === dec) { reset(); conn.send({ t: 'kf' }); } }, 100); },
+      error: (e) => {
+        if (decoder !== dec) return;
+        if (hw && e && e.name === 'NotSupportedError') hw = false;
+        setTimeout(() => { if (decoder === dec) { reset(); conn.send({ t: 'kf' }); } }, 100);
+      },
     });
     try {
-      dec.configure({ codec, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
+      dec.configure({ codec, optimizeForLatency: true, ...(hw ? { hardwareAcceleration: 'prefer-hardware' } : {}) });
     } catch {
       try { dec.configure({ codec, optimizeForLatency: true }); } catch { return; }
     }

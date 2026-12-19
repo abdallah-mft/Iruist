@@ -184,7 +184,6 @@
 "Scan the PC's QR code",
 "PC app and updates: {0}",
 "Allow camera and microphone",
-"Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.",
 "USB cable",
 "PC address, like {0}",
 "Pair with {0}",
@@ -234,5 +233,11 @@
 "Checking for updates...",
 "This app is up to date",
 "Could not check for updates",
-"Nobody is watching, so the phone runs at a low rate to stay cool"
+"Nobody is watching, so the phone runs at a low rate to stay cool",
+"Start when you log in",
+"Apps cannot see the Iruist camera yet. Sets it up (one password prompt)",
+"Phone mic is \"{0}\" in your call apps",
+"Mic needs PulseAudio or PipeWire",
+"The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have",
+"Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall."
 ]

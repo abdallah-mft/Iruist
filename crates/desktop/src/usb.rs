@@ -9,6 +9,10 @@ use std::time::Duration;
 
 use crate::APP_PORT;
 
+const ADB: &str = if cfg!(windows) { "adb.exe" } else { "adb" };
+
+/// The adb shipped next to the app, a developer checkout's, the Android SDK's, then PATH
+/// (the Linux package depends on the distribution's adb).
 fn find_adb() -> Option<PathBuf> {
     let mut c = Vec::new();
     if let Ok(p) = std::env::var("IRUIST_ADB") {
@@ -16,15 +20,19 @@ fn find_adb() -> Option<PathBuf> {
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(d) = exe.parent() {
-            c.push(d.join("platform-tools/adb.exe"));
-            c.push(d.join("adb.exe"));
+            c.push(d.join("platform-tools").join(ADB));
+            c.push(d.join(ADB));
         }
     }
-    c.push(PathBuf::from("tools/platform-tools/adb.exe"));
-    c.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/platform-tools/adb.exe")));
-    c.push(PathBuf::from(r"C:\platform-tools\adb.exe"));
-    if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-        c.push(PathBuf::from(l).join(r"Android\Sdk\platform-tools\adb.exe"));
+    c.push(PathBuf::from("tools/platform-tools").join(ADB));
+    c.push(PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/platform-tools")).join(ADB));
+    if cfg!(windows) {
+        c.push(PathBuf::from(r"C:\platform-tools\adb.exe"));
+        if let Some(l) = std::env::var_os("LOCALAPPDATA") {
+            c.push(PathBuf::from(l).join(r"Android\Sdk\platform-tools\adb.exe"));
+        }
+    } else if let Some(home) = dirs::home_dir() {
+        c.push(home.join("Android/Sdk/platform-tools/adb"));
     }
     c.into_iter().find(|p| p.exists()).or_else(|| {
         Command::new("adb").arg("version").output().ok().filter(|o| o.status.success()).map(|_| "adb".into())
@@ -32,14 +40,7 @@ fn find_adb() -> Option<PathBuf> {
 }
 
 fn adb(adb: &PathBuf, args: &[&str]) -> Option<String> {
-    let mut cmd = Command::new(adb);
-    cmd.args(args);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let out = cmd.output().ok()?;
+    let out = crate::os::quiet(Command::new(adb).args(args)).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
@@ -151,14 +152,7 @@ fn track_devices(adb_path: &PathBuf, tx: &std::sync::mpsc::Sender<Vec<(String, S
     use std::io::Read;
     let mut cmd = Command::new(adb_path);
     cmd.arg("track-devices").stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let Ok(mut child) = cmd.spawn() else { return };
-    #[cfg(windows)]
-    end_with_app(&child);
+    let Ok(mut child) = crate::os::spawn_tied(&mut cmd) else { return };
     let Some(mut out) = child.stdout.take() else { return };
     loop {
         let mut len = [0u8; 4];
@@ -176,34 +170,4 @@ fn track_devices(adb_path: &PathBuf, tx: &std::sync::mpsc::Sender<Vec<(String, S
     }
     let _ = child.kill();
     let _ = child.wait();
-}
-
-/// Put a child in a job that is closed when this app exits, so the child dies with it.
-/// Its own children (the adb server) may break away and keep running for other tools.
-#[cfg(windows)]
-fn end_with_app(child: &std::process::Child) {
-    use std::os::windows::io::AsRawHandle;
-    use std::sync::OnceLock;
-    use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::System::JobObjects::*;
-    static JOB: OnceLock<Option<isize>> = OnceLock::new();
-    let job = JOB.get_or_init(|| unsafe {
-        let job = CreateJobObjectW(None, None).ok()?;
-        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
-        SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            &info as *const _ as *const _,
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        )
-        .ok()?;
-        // The handle stays open for the life of the app; the OS closes it on exit.
-        Some(job.0 as isize)
-    });
-    if let Some(j) = job {
-        unsafe {
-            let _ = AssignProcessToJobObject(HANDLE(*j as _), HANDLE(child.as_raw_handle() as _));
-        }
-    }
 }

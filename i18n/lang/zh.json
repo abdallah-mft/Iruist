@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "扫描电脑上的二维码",
  "PC app and updates: {0}": "电脑版和更新：{0}",
  "Allow camera and microphone": "允许使用摄像头和麦克风",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "还没有找到。请确认 Iruist 正在运行，并已在 Windows 防火墙中允许。",
  "USB cable": "USB 数据线",
  "PC address, like {0}": "电脑地址，例如 {0}",
  "Pair with {0}": "与 {0} 配对",
@@ -234,5 +233,11 @@
  "Checking for updates...": "正在检查更新...",
  "This app is up to date": "应用已是最新版本",
  "Could not check for updates": "无法检查更新",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "没有人在看，手机以低帧率运行以保持凉爽"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "没有人在看，手机以低帧率运行以保持凉爽",
+ "Start when you log in": "登录时启动",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "应用还看不到 Iruist 摄像头。将进行设置（需输入一次密码）",
+ "Phone mic is \"{0}\" in your call apps": "在通话应用中，手机麦克风名为“{0}”",
+ "Mic needs PulseAudio or PipeWire": "麦克风需要 PulseAudio 或 PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "麦克风通过 PulseAudio 或 PipeWire (pactl) 工作，此电脑上没有",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "尚未找到。请确认电脑上的 Iruist 正在运行，并且其防火墙已允许。"
 }

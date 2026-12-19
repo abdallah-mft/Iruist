@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "สแกนคิวอาร์โค้ดบนพีซี",
  "PC app and updates: {0}": "แอปพีซีและอัปเดต: {0}",
  "Allow camera and microphone": "อนุญาตกล้องและไมโครโฟน",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "ยังไม่พบอะไร ตรวจสอบว่า Iruist เปิดอยู่และได้รับอนุญาตใน Windows Firewall",
  "USB cable": "สาย USB",
  "PC address, like {0}": "ที่อยู่พีซี เช่น {0}",
  "Pair with {0}": "จับคู่กับ {0}",
@@ -234,5 +233,11 @@
  "Checking for updates...": "กำลังตรวจหาอัปเดต...",
  "This app is up to date": "แอปเป็นเวอร์ชันล่าสุด",
  "Could not check for updates": "ตรวจหาอัปเดตไม่ได้",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "ไม่มีใครดูอยู่ โทรศัพท์จึงทำงานในอัตราต่ำเพื่อไม่ให้ร้อน"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "ไม่มีใครดูอยู่ โทรศัพท์จึงทำงานในอัตราต่ำเพื่อไม่ให้ร้อน",
+ "Start when you log in": "เริ่มเมื่อเข้าสู่ระบบ",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "แอปยังมองไม่เห็นกล้อง Iruist ตั้งค่ากล้อง (ขอรหัสผ่านหนึ่งครั้ง)",
+ "Phone mic is \"{0}\" in your call apps": "ในแอปโทร ไมค์ของโทรศัพท์ชื่อ \"{0}\"",
+ "Mic needs PulseAudio or PipeWire": "ไมค์ต้องใช้ PulseAudio หรือ PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "ไมค์ทำงานผ่าน PulseAudio หรือ PipeWire (pactl) ซึ่งพีซีนี้ไม่มี",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "ยังไม่พบอะไร ตรวจสอบว่า Iruist ทำงานอยู่บนพีซีและไฟร์วอลล์ของพีซีอนุญาต"
 }

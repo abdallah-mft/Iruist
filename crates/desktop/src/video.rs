@@ -8,7 +8,7 @@ use std::time::Instant;
 use bytes::Bytes;
 use iruist_eptz::Smoother;
 
-use crate::mfdec::MfDecoder;
+use crate::decode::Decoder;
 use crate::render::{View, Yuv, render_bgr};
 use crate::vcam::VirtualCamera;
 
@@ -75,7 +75,7 @@ pub fn run(rx: Receiver<VideoIn>, shared: Arc<Shared>, out_w: u32, out_h: u32) {
 }
 
 fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
-    let mut dec = match MfDecoder::new() {
+    let mut dec = match Decoder::new() {
         Ok(d) => d,
         Err(e) => {
             tracing::error!("H.264 decoder unavailable: {e}");
@@ -151,7 +151,7 @@ fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
                         }
                         synced = false;
                         dec.note_error();
-                        if let Ok(d) = MfDecoder::new() {
+                        if let Ok(d) = Decoder::new() {
                             dec = d;
                         }
                         shared.want_keyframe.store(true, Ordering::Relaxed);
@@ -171,14 +171,10 @@ fn decode_loop(rx: Receiver<VideoIn>, shared: &Shared, slot: &Slot) {
 }
 
 fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
-    let vcam = match VirtualCamera::open(out_w, out_h) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            tracing::warn!("virtual camera unavailable: {e:#}");
-            None
-        }
-    };
-    shared.stats.lock().unwrap().vcam = vcam.is_some();
+    // Tried again every few seconds while it fails: the camera may be set up while the app runs.
+    let mut vcam: Option<VirtualCamera> = None;
+    let mut vcam_tried: Option<Instant> = None;
+    let mut vcam_warned = false;
     let mut out = vec![0u8; (out_w * out_h * 3) as usize];
     let mut smoother = Smoother::new(Default::default(), 0.12);
     let mut last_render = Instant::now();
@@ -207,6 +203,18 @@ fn render_loop(slot: Slot, shared: Arc<Shared>, out_w: u32, out_h: u32) {
         // Is an app (Zoom, OBS, CameraThing...) reading the virtual camera? Checked even without video.
         if last_check.elapsed().as_millis() >= 500 {
             last_check = Instant::now();
+            if vcam.is_none() && vcam_tried.is_none_or(|t| t.elapsed().as_secs() >= 5) {
+                vcam_tried = Some(Instant::now());
+                match VirtualCamera::open(out_w, out_h) {
+                    Ok(v) => vcam = Some(v),
+                    Err(e) if !vcam_warned => {
+                        tracing::warn!("virtual camera unavailable: {e:#}");
+                        vcam_warned = true;
+                    }
+                    Err(_) => {}
+                }
+                shared.stats.lock().unwrap().vcam = vcam.is_some();
+            }
             if let Some(v) = &vcam {
                 let used = v.is_connected();
                 shared.stats.lock().unwrap().vcam_in_use = used;

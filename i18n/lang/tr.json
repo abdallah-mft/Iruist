@@ -181,7 +181,6 @@
  "Scan the PC's QR code": "Bilgisayarın QR kodunu tarayın",
  "PC app and updates: {0}": "Bilgisayar uygulaması ve güncellemeler: {0}",
  "Allow camera and microphone": "Kamera ve mikrofona izin ver",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Henüz bir şey bulunamadı. Iruist'in çalıştığını ve Windows Güvenlik Duvarı'nda izinli olduğunu kontrol edin.",
  "USB cable": "USB kablosu",
  "PC address, like {0}": "Bilgisayar adresi, örneğin {0}",
  "Pair with {0}": "{0} ile eşle",
@@ -231,5 +230,11 @@
  "Checking for updates...": "Güncellemeler denetleniyor...",
  "This app is up to date": "Uygulama güncel",
  "Could not check for updates": "Güncellemeler denetlenemedi",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Kimse izlemiyor, bu yüzden telefon serin kalmak için düşük hızda çalışıyor"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Kimse izlemiyor, bu yüzden telefon serin kalmak için düşük hızda çalışıyor",
+ "Start when you log in": "Oturum açınca başlat",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Uygulamalar Iruist kamerasını henüz görmüyor. Kamerayı kurar (bir kez parola sorulur)",
+ "Phone mic is \"{0}\" in your call apps": "Arama uygulamalarında telefon mikrofonu \"{0}\" adıyla görünür",
+ "Mic needs PulseAudio or PipeWire": "Mikrofon için PulseAudio veya PipeWire gerekir",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Mikrofon PulseAudio veya PipeWire (pactl) üzerinden çalışır, bu bilgisayarda ikisi de yok",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Henüz bir şey bulunamadı. Iruist'in bilgisayarda çalıştığını ve güvenlik duvarının izin verdiğini kontrol edin."
 }

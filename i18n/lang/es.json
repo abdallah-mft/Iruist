@@ -183,7 +183,6 @@
  "Scan the PC's QR code": "Escanear el código QR del PC",
  "PC app and updates: {0}": "App para PC y actualizaciones: {0}",
  "Allow camera and microphone": "Permitir cámara y micrófono",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Aún no se encontró nada. Comprueba que Iruist está abierto y permitido en el Firewall de Windows.",
  "USB cable": "Cable USB",
  "PC address, like {0}": "Dirección del PC, p. ej. {0}",
  "Pair with {0}": "Vincular con {0}",
@@ -231,5 +230,11 @@
  "Checking for updates...": "Buscando actualizaciones...",
  "This app is up to date": "La app está al día",
  "Could not check for updates": "No se pudo buscar actualizaciones",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Nadie está mirando, así que el teléfono va a baja velocidad para no calentarse"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Nadie está mirando, así que el teléfono va a baja velocidad para no calentarse",
+ "Start when you log in": "Iniciar al iniciar sesión",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Las apps aún no ven la cámara de Iruist. La configura (una petición de contraseña)",
+ "Phone mic is \"{0}\" in your call apps": "El micrófono del teléfono aparece como \"{0}\" en tus apps de llamadas",
+ "Mic needs PulseAudio or PipeWire": "El micrófono necesita PulseAudio o PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "El micrófono funciona con PulseAudio o PipeWire (pactl), que este PC no tiene",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Aún no se encontró nada. Comprueba que Iruist esté abierto en el PC y permitido por su cortafuegos."
 }

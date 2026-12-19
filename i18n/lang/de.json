@@ -177,7 +177,6 @@
  "Scan the PC's QR code": "QR-Code des PCs scannen",
  "PC app and updates: {0}": "PC-App und Updates: {0}",
  "Allow camera and microphone": "Kamera und Mikrofon erlauben",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "Noch nichts gefunden. Prüfe, ob Iruist läuft und in der Windows-Firewall erlaubt ist.",
  "USB cable": "USB-Kabel",
  "PC address, like {0}": "PC-Adresse, z. B. {0}",
  "Pair with {0}": "Mit {0} koppeln",
@@ -226,5 +225,11 @@
  "Checking for updates...": "Suche nach Updates...",
  "This app is up to date": "Die App ist aktuell",
  "Could not check for updates": "Updates konnten nicht geprüft werden",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "Niemand schaut zu, daher läuft das Handy mit niedriger Rate, um kühl zu bleiben"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "Niemand schaut zu, daher läuft das Handy mit niedriger Rate, um kühl zu bleiben",
+ "Start when you log in": "Bei der Anmeldung starten",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "Apps sehen die Iruist-Kamera noch nicht. Richtet sie ein (eine Passwortabfrage)",
+ "Phone mic is \"{0}\" in your call apps": "Das Handy-Mikrofon heißt in deinen Anruf-Apps \"{0}\"",
+ "Mic needs PulseAudio or PipeWire": "Mikrofon braucht PulseAudio oder PipeWire",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Das Mikrofon läuft über PulseAudio oder PipeWire (pactl), das auf diesem PC fehlt",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Noch nichts gefunden. Prüfe, ob Iruist auf dem PC läuft und in dessen Firewall erlaubt ist."
 }

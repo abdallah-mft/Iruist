@@ -660,8 +660,10 @@ async fn desk_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMa
     if !local_request(&addr, &headers) {
         return (axum::http::StatusCode::FORBIDDEN, "The Iruist panel only opens on the PC running Iruist").into_response();
     }
-    ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/desk.html"))
-        .into_response()
+    // The page reads the OS from <html data-os>, for the few labels that differ.
+    const HTML: &str = if cfg!(windows) { "<html data-os=\"windows\" " } else { "<html data-os=\"linux\" " };
+    let page = include_str!("../web/desk.html").replacen("<html ", HTML, 1);
+    ([(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], page).into_response()
 }
 
 async fn bubble_page(ConnectInfo(addr): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {

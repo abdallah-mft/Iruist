@@ -173,7 +173,7 @@ fun ConnectScreen(hosts: List<Host>, hasCamera: Boolean, onGrant: () -> Unit, on
             Spacer(Modifier.height(10.dp))
             Column(Modifier.fillMaxWidth().sketch(fill = C.surface, shadow = C.accentFill, corner = 16.dp, seed = 21).padding(6.dp)) {
                 if (hosts.isEmpty()) {
-                    Text(tr("Nothing found yet. Check that Iruist is running and allowed through Windows Firewall."), style = T.body2, modifier = Modifier.padding(12.dp))
+                    Text(tr("Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall."), style = T.body2, modifier = Modifier.padding(12.dp))
                 }
                 val line = C.line
                 hosts.forEachIndexed { i, h ->

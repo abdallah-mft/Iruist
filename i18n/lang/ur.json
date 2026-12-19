@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "پی سی کا QR کوڈ اسکین کریں",
  "PC app and updates: {0}": "پی سی ایپ اور اپ ڈیٹس: {0}",
  "Allow camera and microphone": "کیمرا اور مائیکروفون کی اجازت دیں",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "ابھی کچھ نہیں ملا۔ دیکھیں کہ Iruist چل رہا ہے اور Windows Firewall میں اجازت یافتہ ہے۔",
  "USB cable": "USB کیبل",
  "PC address, like {0}": "پی سی کا پتہ، جیسے {0}",
  "Pair with {0}": "{0} کے ساتھ جوڑیں",
@@ -234,5 +233,11 @@
  "Checking for updates...": "اپ ڈیٹس تلاش ہو رہی ہیں...",
  "This app is up to date": "ایپ تازہ ترین ہے",
  "Could not check for updates": "اپ ڈیٹس تلاش نہیں ہو سکیں",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "کوئی نہیں دیکھ رہا، اس لیے فون ٹھنڈا رہنے کے لیے کم رفتار پر چل رہا ہے"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "کوئی نہیں دیکھ رہا، اس لیے فون ٹھنڈا رہنے کے لیے کم رفتار پر چل رہا ہے",
+ "Start when you log in": "لاگ اِن پر شروع کریں",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "ایپس کو ابھی Iruist کیمرا نظر نہیں آ رہا۔ اسے سیٹ اپ کرتا ہے (ایک بار پاس ورڈ پوچھا جائے گا)",
+ "Phone mic is \"{0}\" in your call apps": "کال ایپس میں فون کا مائیک \"{0}\" ہے",
+ "Mic needs PulseAudio or PipeWire": "مائیک کے لیے PulseAudio یا PipeWire ضروری ہے",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "مائیک PulseAudio یا PipeWire (pactl) سے چلتا ہے، جو اس پی سی پر نہیں ہیں",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "ابھی کچھ نہیں ملا۔ دیکھیں کہ پی سی پر Iruist چل رہا ہے اور اس کی فائر وال اجازت دیتی ہے۔"
 }

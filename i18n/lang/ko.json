@@ -184,7 +184,6 @@
  "Scan the PC's QR code": "PC의 QR 코드 스캔",
  "PC app and updates: {0}": "PC 앱과 업데이트: {0}",
  "Allow camera and microphone": "카메라와 마이크 허용",
- "Nothing found yet. Check that Iruist is running and allowed through Windows Firewall.": "아직 찾지 못했습니다. Iruist가 실행 중이고 Windows 방화벽에서 허용되어 있는지 확인하세요.",
  "USB cable": "USB 케이블",
  "PC address, like {0}": "PC 주소(예: {0})",
  "Pair with {0}": "{0}와(과) 페어링",
@@ -234,5 +233,11 @@
  "Checking for updates...": "업데이트 확인 중...",
  "This app is up to date": "앱이 최신 버전입니다",
  "Could not check for updates": "업데이트를 확인할 수 없음",
- "Nobody is watching, so the phone runs at a low rate to stay cool": "보는 사람이 없어 휴대폰이 열을 줄이려고 낮은 속도로 동작합니다"
+ "Nobody is watching, so the phone runs at a low rate to stay cool": "보는 사람이 없어 휴대폰이 열을 줄이려고 낮은 속도로 동작합니다",
+ "Start when you log in": "로그인할 때 시작",
+ "Apps cannot see the Iruist camera yet. Sets it up (one password prompt)": "앱에서 아직 Iruist 카메라가 보이지 않습니다. 설정합니다(비밀번호 확인 한 번)",
+ "Phone mic is \"{0}\" in your call apps": "통화 앱에서 휴대폰 마이크는 \"{0}\"입니다",
+ "Mic needs PulseAudio or PipeWire": "마이크에는 PulseAudio 또는 PipeWire가 필요합니다",
+ "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "마이크는 PulseAudio 또는 PipeWire(pactl)로 작동하는데, 이 PC에는 없습니다",
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "아직 찾지 못했습니다. PC에서 Iruist가 실행 중이고 방화벽에서 허용되어 있는지 확인하세요."
 }

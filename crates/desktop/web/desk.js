@@ -1,6 +1,9 @@
 import { viewToFrame, drawLoop, pauseWhenHidden, connect, buildPanel, drawView, easeVp, clampVp, orientationOf, attachGestures, readout, icon, createVideo, lookFilter } from '/controls.js';
 import { initLang, t } from '/i18n.js';
 
+/** Linux has its own microphone and asks for a password instead of an admin prompt. */
+const linux = document.documentElement.dataset.os === 'linux';
+
 await initLang();
 
 const $ = (s) => document.querySelector(s);
@@ -48,9 +51,12 @@ $('#recenter').append(icon('crosshair'), t('Recenter'));
 $('#recenter').onclick = () => send({ ez: 1, cx: 0.5, cy: 0.5 });
 $('#bubble').append(icon('pip'), t('Bubble'));
 $('#camsetup').append(icon('lens'), t('Set up camera'));
+$('#camsetup').title = t(linux
+  ? 'Apps cannot see the Iruist camera yet. Sets it up (one password prompt)'
+  : 'Apps cannot see the Iruist camera yet. Registers it with Windows (one admin prompt)');
 $('#camsetup').onclick = () => {
   try { window.ipc.postMessage('camsetup'); } catch {}
-  // The admin prompt runs outside the page: look again a few times.
+  // The admin or password prompt runs outside the page: look again a few times.
   for (const t of [4000, 10000, 20000]) setTimeout(() => fetch('/info').then((r) => r.json()).then((v) => ($('#camsetup').hidden = v.camReady !== false)).catch(() => {}), t);
 };
 $('#bye').append(icon('x'), t('Disconnect'));
@@ -211,8 +217,10 @@ function renderStats(s) {
     setStatus($('#heat'), t((ps.thermal | 0) >= 4 ? 'Phone very hot' : 'Phone hot'), 'wait');
     $('#heat').title = t('Phone at {0}°C: bitrate lowered to {1} Mb/s to cool down. Remove the case or use a fan', ps.tempC ?? '?', Math.round((ps.kbps || 0) / 100) / 10);
   }
-  setStatus($('#mic'), t(s.audio ? 'Mic' : 'Mic needs VB-Cable'), s.audio ? (s.streaming ? 'ok' : '') : 'wait');
-  $('#mic').title = s.audio ? t('Phone mic plays into {0}. Pick "CABLE Output" in your call app', s.audio) : t('Install VB-Audio Cable to use the phone as a microphone');
+  setStatus($('#mic'), t(s.audio ? 'Mic' : linux ? 'Mic needs PulseAudio or PipeWire' : 'Mic needs VB-Cable'), s.audio ? (s.streaming ? 'ok' : '') : 'wait');
+  $('#mic').title = linux
+    ? t(s.audio ? 'Phone mic is "{0}" in your call apps' : 'The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have', s.audio)
+    : s.audio ? t('Phone mic plays into {0}. Pick "CABLE Output" in your call app', s.audio) : t('Install VB-Audio Cable to use the phone as a microphone');
 }
 
 // Theme: Midnight Gothic (dark) or Antique Parchment (light), remembered per PC.
