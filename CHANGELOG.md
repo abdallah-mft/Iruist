@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.2
+
+Steadier Wi-Fi, and fixes for Linux. Windows stays on 1.1.0.
+
+- Phone: Wi-Fi no longer drops every few seconds on a weak signal. The phone gave up on a working link when its check took over 4 s, because seconds of video waited in the network buffer ahead of it. The buffer is now small, so the bitrate drops instead, and the check waits 10 s.
+- Phone: Send report lists the last links lost, with the time and the reason, and sends them to the PC.
+- PC: the log says why each phone link ended, and includes what the phone reported.
+- Linux: Iruist Camera works after Iruist is restarted. With Ubuntu 24.04's v4l2loopback (0.12.7) it stopped working from the second start until a reboot.
+- Linux: zoom shows in the window preview and the camera bubble, not only in the camera.
+
+Tested on:
+- Xubuntu 24.04 with a Xiaomi phone on Android 16, over USB and over weak 2.4 GHz Wi-Fi (no drop in 3 minutes, before: every 13 to 60 s)
+- Four restarts of Iruist in a row, and one after loading the camera module again, each read back by ffmpeg
+
 ## 1.1.1
 
 Fixes Wi-Fi on Linux. Windows stays on 1.1.0: nothing changed there.
