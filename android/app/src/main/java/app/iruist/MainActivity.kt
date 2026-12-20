@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val hosts by discovery.hosts.collectAsState()
-            IruistApp(hosts, hasCamera.value, ::requestPermissions, ::connect, ::pairWith)
+            IruistApp(hosts, hasCamera.value, ::requestPermissions, { h -> connect(h, "tapped in the list") }, ::pairWith)
         }
 
         lifecycleScope.launch { Updates.check(applicationContext) }
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                 val current = Engine.status.value
                 // USB beats Wi-Fi: lower latency, no dropouts. Switch as soon as the cable tunnel is up.
                 if (usb != null && current.host?.usb != true) {
-                    connect(usb)
+                    connect(usb, "USB cable found")
                     return@collectLatest
                 }
                 // Cable unplugged: the USB tunnel is gone, carry on over Wi-Fi.
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (autoTried || current.phase != Phase.Idle) return@collectLatest
                 val last = prefs.getString("last", null)
-                hosts.firstOrNull { !it.usb && it.address == last }?.let { autoTried = true; connect(it) }
+                hosts.firstOrNull { !it.usb && it.address == last }?.let { autoTried = true; connect(it, "auto-connect to last PC") }
             }
         }
         // Auto-dim: streaming and untouched for 30 s -> black screen (saves battery and heat).
@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
         PairLink.offer(intent.data, scanned = false)
         if (intent.getBooleanExtra("usb", false)) {
             autoUsb = true
-            discovery.hosts.value.firstOrNull { it.usb }?.let { if (Engine.status.value.host?.usb != true) connect(it) }
+            discovery.hosts.value.firstOrNull { it.usb }?.let { if (Engine.status.value.host?.usb != true) connect(it, "USB start from PC") }
         }
     }
 
@@ -187,10 +187,10 @@ class MainActivity : ComponentActivity() {
         Engine.connectWithCode(h, code)
     }
 
-    private fun connect(h: Host) {
+    private fun connect(h: Host, why: String) {
         if (!hasCamera.value) return requestPermissions()
         prefs.edit().putString("last", if (h.usb) "usb" else h.address).apply()
-        Engine.connect(h)
+        Engine.connect(h, why)
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED

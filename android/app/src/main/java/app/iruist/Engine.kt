@@ -108,11 +108,12 @@ object Engine {
     @Volatile var userStopped = false
         private set
 
-    fun connect(host: Host) = handler.post {
+    fun connect(host: Host, why: String = "connect") = handler.post {
         userStopped = false
+        if (link?.isOpen == true) noteDrop("app reconnected: $why")
         disconnectNow()
         _status.value = Status(Phase.Connecting, host)
-        openLink(host)
+        openLink(host, why)
         if (!started) startPipeline(fromState = false)
         startService()
         watchNetwork()
@@ -132,7 +133,7 @@ object Engine {
         Log.i(TAG, "PC moved: ${cur.address} -> ${host.address}")
         link?.close()
         _status.value = _status.value.copy(phase = Phase.Connecting, host = host)
-        openLink(host)
+        openLink(host, "PC moved")
     }
 
     /** When was the link last lost (elapsedRealtime ms), 0 while connected. */
@@ -149,7 +150,7 @@ object Engine {
         Pairs.forget(host.name)
         pairCode = code.filter { it.isDigit() }
         _status.value = _status.value.copy(phase = Phase.Connecting, message = null)
-        openLink(host)
+        openLink(host, "pairing")
     }
 
     /** What discovery last listed, for the report. */
@@ -178,7 +179,26 @@ object Engine {
         }
     }
 
-    private fun openLink(host: Host) {
+    /** The last few times a link ended, newest last, for the report. */
+    val drops: List<String> get() = synchronized(dropLog) { dropLog.toList() }
+    private val dropLog = ArrayDeque<String>()
+
+    private fun noteDrop(why: String) {
+        val line = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + " " +
+            why.replace(Regex("""(\d+\.\d+\.\d+)\.\d+"""), "$1.x")
+        Log.i(TAG, "link ended: $line")
+        synchronized(dropLog) {
+            dropLog.addLast(line); while (dropLog.size > 5) dropLog.removeFirst()
+            unsentDrops.addLast(line); while (unsentDrops.size > 20) unsentDrops.removeFirst()
+        }
+    }
+
+    /** Drops the PC has not heard about yet: sent once the link is back, for its log and bug report. */
+    private val unsentDrops = ArrayDeque<String>()
+
+    private fun openLink(host: Host, why: String) {
+        // Also called while a link is up: say so, it ends that link.
+        if (link?.isOpen == true) noteDrop("app opened a new link ($why)")
         link?.close()
         val name = URLEncoder.encode(Build.MODEL ?: "Android", "UTF-8")
         // USB rides the adb tunnel (trusted, plain). Wi-Fi is TLS, paired and pinned.
@@ -218,6 +238,7 @@ object Engine {
                 }
             }
             override fun onMessage(m: JSONObject) { handler.post { handleMessage(m) } }
+            override fun onDropped(why: String) = noteDrop(why)
             override fun onAttemptFailed(t: Throwable, httpCode: Int?) {
                 lastError = ("${if (host.usb) "USB" else "Wi-Fi"}: ${t.javaClass.simpleName}: ${t.message}" + (httpCode?.let { " (HTTP $it)" } ?: ""))
                     .replace(Regex("""(\d+\.\d+\.\d+)\.\d+"""), "$1.x")
@@ -264,6 +285,11 @@ object Engine {
             if (link?.sendText(JSONObject().put("t", "crash").put("v", f.readText().take(16000))) == true) {
                 // Sent; kept under another name for the phone's own report.
                 f.renameTo(java.io.File(app.filesDir, "last_crash.txt"))
+            }
+        }
+        synchronized(dropLog) {
+            if (unsentDrops.isNotEmpty() && link?.sendText(JSONObject().put("t", "drops").put("v", org.json.JSONArray(unsentDrops.toList()))) == true) {
+                unsentDrops.clear()
             }
         }
         _status.value = _status.value.copy(phase = Phase.Live)

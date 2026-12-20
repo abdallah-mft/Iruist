@@ -11,6 +11,7 @@ import okhttp3.WebSocketListener
 import okio.ByteString
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
+import java.net.Socket
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -41,6 +42,8 @@ class Link(
         fun onPinMismatch() {}
         /** One connection attempt failed: why, for the person looking at the phone. */
         fun onAttemptFailed(t: Throwable, httpCode: Int?) {}
+        /** An open link ended on its own: why, for the report. */
+        fun onDropped(why: String) {}
     }
 
     /** SHA-256 of the PC's public key seen in the last TLS handshake. */
@@ -66,7 +69,12 @@ class Link(
     private val client = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)
-        .pingInterval(4, TimeUnit.SECONDS)
+        // A ping waits behind every byte already handed to the socket. 4 s was too short on
+        // weak Wi-Fi: the link was cut ("didn't receive pong within 4000ms") while it worked.
+        .pingInterval(10, TimeUnit.SECONDS)
+        // Keep the kernel's send buffer small (Android lets it grow to MBs, seconds of video):
+        // a backlog then stays in OkHttp's queue, where the encoder sees it and backs off.
+        .socketFactory(SmallSendBuffer)
         .apply {
             if (tls) {
                 // Self-signed PC certificate: trust comes from the pinned key, not a CA or the IP name.
@@ -134,11 +142,13 @@ class Link(
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) {}
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                if (gen == generation && isOpen) listener.onDropped("PC closed it ($code $reason)")
                 webSocket.close(1000, null)
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(gen)
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (gen == generation && isOpen) listener.onDropped("${t.javaClass.simpleName}: ${t.message}")
                 if (gen == generation && !pinMismatch) listener.onAttemptFailed(t, response?.code)
                 lost(gen)
             }
@@ -205,4 +215,18 @@ class Link(
         isOpen = false
         thread.quitSafely()
     }
+}
+
+/** Plain sockets with a send buffer of [BYTES]; TLS is layered on top by OkHttp. */
+private object SmallSendBuffer : javax.net.SocketFactory() {
+    private const val BYTES = 256 * 1024
+    private val base = javax.net.SocketFactory.getDefault()
+    private fun Socket.small(): Socket = apply { runCatching { sendBufferSize = BYTES } }
+    override fun createSocket(): Socket = base.createSocket().small()
+    override fun createSocket(host: String?, port: Int): Socket = base.createSocket(host, port).small()
+    override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): Socket =
+        base.createSocket(host, port, localHost, localPort).small()
+    override fun createSocket(host: java.net.InetAddress?, port: Int): Socket = base.createSocket(host, port).small()
+    override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int): Socket =
+        base.createSocket(address, port, localAddress, localPort).small()
 }

@@ -67,6 +67,7 @@ object Report {
         val s = Engine.status.value
         appendLine("State: ${s.phase}${s.host?.let { if (it.usb) " (USB)" else " (Wi-Fi)" } ?: ""}")
         Engine.lastError?.let { appendLine("Last connection error: $it") }
+        Engine.drops.takeIf { it.isNotEmpty() }?.let { d -> appendLine("Links lost:"); d.forEach { appendLine("  $it") } }
 
         listOf("crash.txt", "last_crash.txt").map { java.io.File(ctx.filesDir, it) }.firstOrNull { it.exists() }?.let {
             appendLine()
