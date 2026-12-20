@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.3
+
+Keep upright. Windows stays on 1.1.0.
+
+- Phone: **Keep upright** turns the picture with the phone. Held sideways, standing up or upside down, even with the screen off, the picture stays straight without setting the rotation by hand. It is on by default, under Orientation in the PC window. Picking a rotation by hand turns it off.
+
+Tested on:
+- Xubuntu 24.04 with a Xiaomi phone on Android 16: the picture stayed straight held sideways, upright and upside down
+
 ## 1.1.2
 
 Steadier Wi-Fi, and fixes for Linux. Windows stays on 1.1.0.
