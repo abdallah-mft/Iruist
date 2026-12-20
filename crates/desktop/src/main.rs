@@ -100,15 +100,32 @@ fn load_or_create_cert(ips: &[IpAddr]) -> anyhow::Result<(Vec<u8>, Vec<u8>, Stri
     Ok((c, key.serialize_pem().into_bytes(), fp))
 }
 
+/// The mDNS host for this PC: `iruist-<name>.local.`, one DNS label of at most 63 bytes.
+fn mdns_host(pc: &str) -> String {
+    let label: String = format!("iruist-{pc}")
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .take(63)
+        .collect();
+    format!("{}.local.", label.trim_end_matches('-'))
+}
+
 /// Announce `_iruist._tcp` so the phone app finds this PC without an IP.
 fn advertise(ips: &[IpAddr], fp: &str) -> Option<mdns_sd::ServiceDaemon> {
     let mdns = mdns_sd::ServiceDaemon::new().ok()?;
+    // The phone server listens on IPv4 only. Announcing IPv6 too (Linux always has a
+    // link-local fe80:: address on Wi-Fi) made phones dial an address nothing answers on.
+    if let Err(e) = mdns.disable_interface(mdns_sd::IfKind::IPv6) {
+        tracing::warn!("mDNS: could not leave out IPv6: {e}");
+    }
     let host = hub::pc_name();
     let props = [("name", host.as_str()), ("v", env!("CARGO_PKG_VERSION")), ("tls", "1"), ("fp", fp)];
     let info = mdns_sd::ServiceInfo::new(
         "_iruist._tcp.local.",
         &host,
-        &format!("{}.local.", host.replace(' ', "-")),
+        // Our own host name, not the system's: on Linux avahi-daemon already owns
+        // <hostname>.local and answers it with every address, IPv6 link-local included.
+        &mdns_host(&host),
         ips,
         APP_TLS_PORT,
         &props[..],
