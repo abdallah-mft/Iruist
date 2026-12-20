@@ -843,6 +843,14 @@ fn handle_common(hub: &Hub, m: &Map<String, Value>) -> Option<String> {
             tracing::error!("phone app crash report:\n{report}");
             None
         }
+        // The phone's own record of links it lost, so the PC log (and its bug report) has both sides.
+        "drops" => {
+            for d in m.get("v").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).take(20) {
+                let d: String = d.chars().take(300).collect();
+                tracing::warn!("phone says it lost the link at {d}");
+            }
+            None
+        }
         // Largest face from the phone's detector: auto-framing moves the digital camera to it.
         "face" => {
             hub.auto_frame(m.get("v"));
@@ -876,18 +884,24 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
     let _ = sink.send(Message::Text(hub.state_msg().into())).await;
     let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": true, "link": link}).to_string()));
 
+    // Why the session ended, for the log: dropped links are otherwise impossible to tell apart.
+    let why: String;
     loop {
         tokio::select! {
             out = rx.recv() => {
-                let Some(out) = out else { break };
+                let Some(out) = out else { why = "replaced by a newer connection".into(); break };
                 let msg = match out {
                     Out::Text(s) => Message::Text(s.into()),
                     Out::Bin(b) => Message::Binary(b),
                 };
-                if sink.send(msg).await.is_err() { break; }
+                if let Err(e) = sink.send(msg).await { why = format!("send failed: {e}"); break; }
             }
             msg = stream.next() => {
-                let Some(Ok(msg)) = msg else { break };
+                let msg = match msg {
+                    Some(Ok(m)) => m,
+                    Some(Err(e)) => { why = format!("read failed: {e}"); break }
+                    None => { why = "the phone closed the connection without a close message".into(); break }
+                };
                 match msg {
                     Message::Binary(b) => on_phone_binary(&hub, b),
                     Message::Text(t) => {
@@ -906,12 +920,18 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
                             }
                             _ => {
                                 if let Some(r) = handle_common(&hub, &m) {
-                                    if sink.send(Message::Text(r.into())).await.is_err() { break; }
+                                    if let Err(e) = sink.send(Message::Text(r.into())).await { why = format!("send failed: {e}"); break; }
                                 }
                             }
                         }
                     }
-                    Message::Close(_) => break,
+                    Message::Close(f) => {
+                        why = match f {
+                            Some(f) => format!("the phone closed it ({} {})", u16::from(f.code), f.reason),
+                            None => "the phone closed it".into(),
+                        };
+                        break;
+                    }
                     _ => {}
                 }
             }
@@ -921,7 +941,9 @@ async fn phone_session(hub: Arc<Hub>, socket: WebSocket, addr: SocketAddr, name:
     if p.as_ref().is_some_and(|p| p.id == id) {
         *p = None;
         let _ = hub.desks.send(Out::Text(json!({"t": "phone", "connected": false}).to_string()));
-        tracing::info!("phone disconnected: {name}");
+        tracing::info!("phone disconnected: {name}: {why}");
+    } else {
+        tracing::info!("earlier link from {name} ended: {why}");
     }
 }
 
