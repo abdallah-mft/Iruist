@@ -33,7 +33,7 @@ fn find_device() -> Option<PathBuf> {
 
 /// struct v4l2_pix_format
 #[repr(C)]
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct PixFormat {
     width: u32,
     height: u32,
@@ -51,6 +51,7 @@ struct PixFormat {
 
 /// struct v4l2_format on 64-bit systems: the type, padding, then a 200-byte union.
 #[repr(C)]
+#[derive(Clone, Copy)]
 struct Format {
     kind: u32,
     _pad: u32,
@@ -62,6 +63,10 @@ const _: () = assert!(size_of::<Format>() == 208, "v4l2_format layout of 64-bit 
 
 /// _IOWR('V', 5, struct v4l2_format)
 const VIDIOC_S_FMT: libc::c_ulong = (3 << 30) | ((size_of::<Format>() as libc::c_ulong) << 16) | ((b'V' as libc::c_ulong) << 8) | 5;
+/// _IOR('V', 0, struct v4l2_capability), 104 bytes
+const VIDIOC_QUERYCAP: libc::c_ulong = (2 << 30) | (104 << 16) | ((b'V' as libc::c_ulong) << 8);
+/// _IOW('V', 18, int)
+const VIDIOC_STREAMON: libc::c_ulong = (1 << 30) | ((size_of::<libc::c_int>() as libc::c_ulong) << 16) | ((b'V' as libc::c_ulong) << 8) | 18;
 const V4L2_BUF_TYPE_VIDEO_OUTPUT: u32 = 2;
 const V4L2_FIELD_NONE: u32 = 1;
 const V4L2_PIX_FMT_YUYV: u32 = u32::from_le_bytes(*b"YUYV");
@@ -81,7 +86,8 @@ impl VirtualCamera {
             bail!("the picture width must be even for YUYV");
         }
         let dev = find_device().context("no \"Iruist Camera\" device: set up the camera first (v4l2loopback)")?;
-        let file = File::options().read(true).write(true).open(&dev).with_context(|| format!("open {}", dev.display()))?;
+        let open = || File::options().read(true).write(true).open(&dev).with_context(|| format!("open {}", dev.display()));
+        let mut file = open()?;
         let mut fmt = Format {
             kind: V4L2_BUF_TYPE_VIDEO_OUTPUT,
             _pad: 0,
@@ -97,9 +103,34 @@ impl VirtualCamera {
             },
             _rest: [0; 200 - size_of::<PixFormat>()],
         };
-        // SAFETY: VIDIOC_S_FMT reads and writes one struct v4l2_format, which `fmt` is.
-        if unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_S_FMT, &mut fmt) } < 0 {
-            bail!("{}: setting the picture format failed: {}", dev.display(), std::io::Error::last_os_error());
+        let request = fmt;
+        let set = |file: &File, fmt: &mut Format| {
+            // v4l2loopback 0.12 refreshes the caps the kernel checks S_FMT against only on
+            // QUERYCAP: ask first, or S_FMT fails with EINVAL even when output is free.
+            let mut cap = [0u8; 104];
+            // SAFETY: VIDIOC_QUERYCAP writes one 104-byte struct v4l2_capability into `cap`.
+            unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_QUERYCAP, cap.as_mut_ptr()) };
+            // SAFETY: VIDIOC_S_FMT reads and writes one struct v4l2_format, which `fmt` is.
+            unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_S_FMT, fmt as *mut Format) >= 0 }
+        };
+        if !set(&file, &mut fmt) {
+            let err = std::io::Error::last_os_error();
+            // v4l2loopback 0.12 (Ubuntu 24.04) only frees the output side again when a writer
+            // that used STREAMON closes. We write(), so after Iruist exits the device offers
+            // neither output nor capture, and this fails with EINVAL until the module is
+            // reloaded. STREAMON marks this opener a writer even when it fails; closing it
+            // then frees the output side.
+            if err.raw_os_error() != Some(libc::EINVAL) {
+                bail!("{}: setting the picture format failed: {err}", dev.display());
+            }
+            mark_writer(&file);
+            drop(file);
+            file = open()?;
+            fmt = request;
+            if !set(&file, &mut fmt) {
+                bail!("{}: setting the picture format failed: {}", dev.display(), std::io::Error::last_os_error());
+            }
+            tracing::info!("virtual camera: freed the output side left stuck by an earlier run");
         }
         let cam = Self {
             file,
@@ -213,6 +244,20 @@ fn other_openers(dev: &Path) -> bool {
 }
 
 /// Is the camera there for apps to list?
+/// VIDIOC_STREAMON on the output side, result ignored: see [`VirtualCamera::open`].
+fn mark_writer(file: &File) {
+    let kind = V4L2_BUF_TYPE_VIDEO_OUTPUT as libc::c_int;
+    // SAFETY: VIDIOC_STREAMON reads one int, which `kind` is.
+    unsafe { libc::ioctl(file.as_raw_fd(), VIDIOC_STREAMON, &kind) };
+}
+
+impl Drop for VirtualCamera {
+    /// Leave the device usable for the next run (v4l2loopback 0.12, see `open`).
+    fn drop(&mut self) {
+        mark_writer(&self.file);
+    }
+}
+
 pub fn camera_registered() -> bool {
     find_device().is_some()
 }
