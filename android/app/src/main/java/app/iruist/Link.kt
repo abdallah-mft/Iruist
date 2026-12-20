@@ -106,7 +106,16 @@ class Link(
     private fun connect() {
         if (closed) return
         val gen = ++generation
-        ws = client.newWebSocket(Request.Builder().url(url()).build(), object : WebSocketListener() {
+        // A bad address must not throw on the link thread: that killed it and left the
+        // phone saying "trying to connect" forever. Count it as a failed attempt instead.
+        val request = try {
+            Request.Builder().url(url()).build()
+        } catch (e: IllegalArgumentException) {
+            listener.onAttemptFailed(e, null)
+            lost(gen)
+            return
+        }
+        ws = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (gen != generation) return
                 ws = webSocket

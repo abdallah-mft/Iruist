@@ -63,7 +63,9 @@ class Discovery(ctx: Context) {
                 resolving = false
                 // A PC with virtual adapters or a VPN announces several addresses: take the
                 // one in this phone's subnet, the only kind it can surely reach.
-                val addr = if (Build.VERSION.SDK_INT >= 34) pickAddress(i.hostAddresses) else i.host
+                // IPv4 only: the PC listens on IPv4, and an IPv6 link-local address (fe80::...%wlan0)
+                // is not a valid URL host as it stands.
+                val addr = if (Build.VERSION.SDK_INT >= 34) pickAddress(i.hostAddresses) else i.host as? Inet4Address
                 val name = i.attributes["name"]?.toString(Charsets.UTF_8) ?: i.serviceName
                 val fp = i.attributes["fp"]?.toString(Charsets.UTF_8)?.lowercase()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
                 addr?.hostAddress?.let { wifi[i.serviceName] = Host(name, it, i.port, usb = false, fp = fp) }
@@ -143,7 +145,7 @@ class Discovery(ctx: Context) {
     private fun pickAddress(list: List<InetAddress>): InetAddress? {
         val mine = ownAddresses().map { it.address.copyOf(3).toList() }
         val v4 = list.filterIsInstance<Inet4Address>()
-        return v4.firstOrNull { a -> a.address.copyOf(3).toList() in mine } ?: v4.firstOrNull() ?: list.firstOrNull()
+        return v4.firstOrNull { a -> a.address.copyOf(3).toList() in mine } ?: v4.firstOrNull()
     }
 
     fun start() {
