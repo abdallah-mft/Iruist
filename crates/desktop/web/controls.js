@@ -734,16 +734,70 @@ export function pauseWhenHidden(conn, video) {
   return () => { if (paused) conn.send({ t: 'video', on: false }); };
 }
 
+/** NAL units of an Annex B access unit, start codes and trailing zero bytes cut off. */
+function nalUnits(u) {
+  const out = [];
+  let start = -1;
+  for (let i = 0; i + 2 < u.length; i++) {
+    if (u[i] !== 0 || u[i + 1] !== 0) continue;
+    const sc = u[i + 2] === 1 ? 3 : (u[i + 2] === 0 && i + 3 < u.length && u[i + 3] === 1 ? 4 : 0);
+    if (!sc) continue;
+    if (start >= 0) out.push(u.subarray(start, i));
+    start = i + sc;
+    i += sc - 1;
+  }
+  if (start >= 0) out.push(u.subarray(start));
+  return out.map((n) => { let e = n.length; while (e > 0 && n[e - 1] === 0) e--; return n.subarray(0, e); }).filter((n) => n.length);
+}
+
+/** AVCDecoderConfigurationRecord (avcC) for one SPS and one PPS. */
+function avcC(sps, pps) {
+  const d = new Uint8Array(11 + sps.length + pps.length);
+  d.set([1, sps[1], sps[2], sps[3], 0xff, 0xe1, sps.length >> 8, sps.length & 255]);
+  d.set(sps, 8);
+  const o = 8 + sps.length;
+  d.set([1, pps.length >> 8, pps.length & 255], o);
+  d.set(pps, o + 3);
+  return d;
+}
+
+/** NAL units with 4-byte big-endian lengths, as AVC wants; SPS, PPS and AUD stay in avcC. */
+function lengthPrefixed(units) {
+  const keep = units.filter((n) => { const t = n[0] & 31; return t !== 7 && t !== 8 && t !== 9; });
+  const out = new Uint8Array(keep.reduce((a, n) => a + 4 + n.length, 0));
+  const dv = new DataView(out.buffer);
+  let o = 0;
+  for (const n of keep) { dv.setUint32(o, n.length); out.set(n, o + 4); o += 4 + n.length; }
+  return out;
+}
+
+const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
 /** `onFrame` runs for every decoded frame (pages redraw only then). */
 export function createVideo(conn, onFrame) {
   // `hw`: ask for the GPU decoder. Dropped for good when the engine has none and says so
   // (WebKitGTK without a hardware decoder rejects the hint instead of ignoring it).
   let codec = null, decoder = null, waitingKey = true, frame = null, lastAt = 0, hw = true;
+  // WebKitGTK (Linux) decodes H.264 without a `description` as AVC, not Annex B as the spec
+  // says, and GStreamer refuses it ("H.264 AVC caps, but no codec_data"): a black preview.
+  // There, give it an avcC built from the keyframe's SPS/PPS and length-prefixed NAL units.
+  // Chromium (WebView2) takes Annex B as sent.
+  const avcMode = () => /^avc1\./.test(codec || '') && !/Chrome\//.test(navigator.userAgent);
+  let desc = null; // the avcC the decoder runs with, in AVC mode
   function reset() {
     if (decoder && decoder.state !== 'closed') { try { decoder.close(); } catch {} }
     decoder = null;
     waitingKey = true;
+    desc = null;
     if (!codec || !('VideoDecoder' in window)) return;
+    // AVC mode configures on the first keyframe, once its SPS/PPS are known.
+    if (avcMode()) { conn.send({ t: 'kf' }); return; }
+    configure(undefined);
+  }
+  /** Start a decoder; `description` (avcC) switches it to length-prefixed AVC input. */
+  function configure(description) {
+    if (decoder && decoder.state !== 'closed') { try { decoder.close(); } catch {} }
+    decoder = null;
     const dec = new VideoDecoder({
       output: (f) => { if (frame) frame.close(); frame = f; lastAt = performance.now(); onFrame && onFrame(); },
       error: (e) => {
@@ -752,13 +806,14 @@ export function createVideo(conn, onFrame) {
         setTimeout(() => { if (decoder === dec) { reset(); conn.send({ t: 'kf' }); } }, 100);
       },
     });
+    const base = { codec, optimizeForLatency: true, ...(description ? { description } : {}) };
     try {
-      dec.configure({ codec, optimizeForLatency: true, ...(hw ? { hardwareAcceleration: 'prefer-hardware' } : {}) });
+      dec.configure({ ...base, ...(hw ? { hardwareAcceleration: 'prefer-hardware' } : {}) });
     } catch {
-      try { dec.configure({ codec, optimizeForLatency: true }); } catch { return; }
+      try { dec.configure(base); } catch { return; }
     }
     decoder = dec;
-    conn.send({ t: 'kf' });
+    if (!description) conn.send({ t: 'kf' });
   }
   return {
     setCodec(c) { if (c !== codec) { codec = c; reset(); } },
@@ -769,14 +824,26 @@ export function createVideo(conn, onFrame) {
     push(buf) {
       if (buf.byteLength < 11) return;
       const u8 = new Uint8Array(buf);
-      if (u8[0] !== 1 || !decoder || decoder.state !== 'configured') return;
+      if (u8[0] !== 1) return;
       const key = (u8[1] & 1) === 1;
+      if (!key && (!decoder || decoder.state !== 'configured' || waitingKey)) return;
+      let data = u8.subarray(10);
+      if (avcMode() && 'VideoDecoder' in window) {
+        const units = nalUnits(data);
+        if (key) {
+          const sps = units.find((n) => (n[0] & 31) === 7), pps = units.find((n) => (n[0] & 31) === 8);
+          const d = sps && pps ? avcC(sps, pps) : null;
+          if (d && !(desc && sameBytes(d, desc) && decoder && decoder.state === 'configured')) { desc = d; configure(d); }
+        }
+        data = lengthPrefixed(units);
+      }
+      if (!decoder || decoder.state !== 'configured') return;
       if (waitingKey && !key) return;
       waitingKey = false;
       if (decoder.decodeQueueSize > 3) { waitingKey = true; conn.send({ t: 'kf' }); return; }
       const ts = Number(new DataView(buf).getBigUint64(2));
       try {
-        decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data: u8.subarray(10) }));
+        decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: ts, data }));
       } catch { waitingKey = true; }
     },
   };
