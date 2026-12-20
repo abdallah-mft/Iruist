@@ -178,6 +178,19 @@ export function easeVp(cur, target, dt) {
 }
 
 /** Draw `src` with crop -> rotate -> mirror -> flip, filling W x H. */
+// WebKitGTK (Linux) ignores the source rectangle when drawing a VideoFrame and always draws
+// the whole picture, so zoom showed "2.0x" over an unzoomed preview. There, copy the frame to
+// a canvas first (one full-size blit) and crop from that. Chromium (WebView2) crops directly.
+const cropBroken = !/Chrome\//.test(navigator.userAgent);
+let cropCanvas = null;
+function cropSource(src, sw, sh, cropping) {
+  if (!cropping || !cropBroken || typeof VideoFrame === 'undefined' || !(src instanceof VideoFrame)) return src;
+  if (!cropCanvas) cropCanvas = document.createElement('canvas');
+  if (cropCanvas.width !== sw || cropCanvas.height !== sh) { cropCanvas.width = sw; cropCanvas.height = sh; }
+  cropCanvas.getContext('2d', { alpha: false }).drawImage(src, 0, 0, sw, sh);
+  return cropCanvas;
+}
+
 export function drawView(ctx, src, sw, sh, vp, o, W, H, grid) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
@@ -192,7 +205,7 @@ export function drawView(ctx, src, sw, sh, vp, o, W, H, grid) {
   ctx.translate(W / 2, H / 2);
   ctx.scale(o.mirror ? -1 : 1, o.flip ? -1 : 1);
   ctx.rotate((o.rot * Math.PI) / 180);
-  ctx.drawImage(src, sx, sy, cw, ch, -cw / k / 2, -ch / k / 2, cw / k, ch / k);
+  ctx.drawImage(cropSource(src, sw, sh, cw < sw || ch < sh), sx, sy, cw, ch, -cw / k / 2, -ch / k / 2, cw / k, ch / k);
   ctx.restore();
   if (grid) {
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
