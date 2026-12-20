@@ -238,5 +238,7 @@
  "Phone mic is \"{0}\" in your call apps": "Micro điện thoại có tên \"{0}\" trong ứng dụng gọi",
  "Mic needs PulseAudio or PipeWire": "Micro cần PulseAudio hoặc PipeWire",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Micro hoạt động qua PulseAudio hoặc PipeWire (pactl), máy tính này không có",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Chưa tìm thấy gì. Hãy kiểm tra Iruist đang chạy trên máy tính và được tường lửa của máy cho phép."
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Chưa tìm thấy gì. Hãy kiểm tra Iruist đang chạy trên máy tính và được tường lửa của máy cho phép.",
+ "Keep upright": "Giữ thẳng",
+ "Turns the picture with the phone, held sideways or standing up": "Xoay hình theo điện thoại, khi cầm ngang hay dọc"
 }

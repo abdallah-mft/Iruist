@@ -234,5 +234,7 @@
  "Phone mic is \"{0}\" in your call apps": "Mikrofon telefonu to \"{0}\" w aplikacjach do rozmów",
  "Mic needs PulseAudio or PipeWire": "Mikrofon wymaga PulseAudio lub PipeWire",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Mikrofon działa przez PulseAudio lub PipeWire (pactl), których ten komputer nie ma",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Jeszcze nic nie znaleziono. Sprawdź, czy Iruist działa na komputerze i czy zezwala na to jego zapora."
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Jeszcze nic nie znaleziono. Sprawdź, czy Iruist działa na komputerze i czy zezwala na to jego zapora.",
+ "Keep upright": "Trzymaj prosto",
+ "Turns the picture with the phone, held sideways or standing up": "Obraca obraz razem z telefonem, poziomo lub pionowo"
 }

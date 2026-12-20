@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "통화 앱에서 휴대폰 마이크는 \"{0}\"입니다",
  "Mic needs PulseAudio or PipeWire": "마이크에는 PulseAudio 또는 PipeWire가 필요합니다",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "마이크는 PulseAudio 또는 PipeWire(pactl)로 작동하는데, 이 PC에는 없습니다",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "아직 찾지 못했습니다. PC에서 Iruist가 실행 중이고 방화벽에서 허용되어 있는지 확인하세요."
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "아직 찾지 못했습니다. PC에서 Iruist가 실행 중이고 방화벽에서 허용되어 있는지 확인하세요.",
+ "Keep upright": "똑바로 유지",
+ "Turns the picture with the phone, held sideways or standing up": "휴대폰을 가로나 세로로 들어도 화면이 함께 돌아갑니다"
 }

@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "在通话应用中，手机麦克风名为“{0}”",
  "Mic needs PulseAudio or PipeWire": "麦克风需要 PulseAudio 或 PipeWire",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "麦克风通过 PulseAudio 或 PipeWire (pactl) 工作，此电脑上没有",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "尚未找到。请确认电脑上的 Iruist 正在运行，并且其防火墙已允许。"
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "尚未找到。请确认电脑上的 Iruist 正在运行，并且其防火墙已允许。",
+ "Keep upright": "保持竖直",
+ "Turns the picture with the phone, held sideways or standing up": "随手机转动画面，横拿竖拿都正"
 }

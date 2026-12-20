@@ -85,7 +85,7 @@ pub struct Hub {
 const CAMERA_KEYS: &[&str] = &[
     "deviceId", "width", "height", "fps", "bitrate", "codec", "ev", "aeLock", "iso", "shutter", "focus",
     "focusDistance", "wb", "kelvin", "flicker", "ois", "eis", "nr", "sharp", "fpsLock", "abr", "mic", "noise",
-    "mirror", "flip", "rot", "autoframe",
+    "mirror", "flip", "rot", "upright", "autoframe",
 ];
 
 /// "Reset picture settings": exposure, focus, white balance, image, framing and
@@ -93,7 +93,7 @@ const CAMERA_KEYS: &[&str] = &[
 fn reset_picture() -> Map<String, Value> {
     const KEYS: &[&str] = &[
         "ev", "aeLock", "iso", "shutter", "focus", "focusDistance", "wb", "kelvin", "flicker", "ois", "eis", "nr",
-        "sharp", "fpsLock", "abr", "mirror", "flip", "rot", "autoframe", "ez", "cx", "cy", "torch",
+        "sharp", "fpsLock", "abr", "mirror", "flip", "rot", "upright", "autoframe", "ez", "cx", "cy", "torch",
     ];
     let d = default_state();
     KEYS.iter().filter_map(|k| d.get(*k).map(|v| (k.to_string(), v.clone()))).collect()
@@ -101,7 +101,7 @@ fn reset_picture() -> Map<String, Value> {
 
 fn default_state() -> Map<String, Value> {
     let v = json!({
-        "ez": 1.0, "cx": 0.5, "cy": 0.5, "mirror": false, "flip": false, "rot": 0, "grid": false,
+        "ez": 1.0, "cx": 0.5, "cy": 0.5, "mirror": false, "flip": false, "rot": 0, "upright": true, "grid": false,
         "deviceId": null, "codec": "h264", "width": 1920, "height": 1080, "fps": 30, "bitrate": 8000,
         "zoom": null, "torch": false, "ev": 0, "aeLock": false, "iso": 0, "shutter": 0,
         "focus": "auto", "focusDistance": null, "wb": "auto", "kelvin": 5000,

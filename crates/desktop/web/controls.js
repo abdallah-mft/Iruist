@@ -582,7 +582,9 @@ export function buildPanel(root, send, { role, raw = () => {}, rawBin = () => {}
 
     // Orientation
     root.append(group('Orientation',
-      segmented('rot', 'Rotate', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']], (v) => send({ rot: +v })),
+      toggle('upright', 'Keep upright', null, 'Turns the picture with the phone, held sideways or standing up'),
+      // A rotation chosen by hand stays: the phone stops turning the picture.
+      segmented('rot', 'Rotate', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']], (v) => send({ rot: +v, upright: false })),
       toggle('mirror', 'Mirror'),
       toggle('flip', 'Flip vertical'),
       toggle('grid', 'Thirds grid')));

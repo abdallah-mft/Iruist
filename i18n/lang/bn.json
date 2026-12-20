@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "কল অ্যাপে ফোনের মাইক \"{0}\" নামে আছে",
  "Mic needs PulseAudio or PipeWire": "মাইকের জন্য PulseAudio বা PipeWire দরকার",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "মাইক PulseAudio বা PipeWire (pactl) দিয়ে চলে, যা এই পিসিতে নেই",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "এখনো কিছু পাওয়া যায়নি। দেখুন পিসিতে Iruist চলছে কি না এবং ফায়ারওয়াল এটিকে অনুমতি দেয় কি না।"
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "এখনো কিছু পাওয়া যায়নি। দেখুন পিসিতে Iruist চলছে কি না এবং ফায়ারওয়াল এটিকে অনুমতি দেয় কি না।",
+ "Keep upright": "সোজা রাখুন",
+ "Turns the picture with the phone, held sideways or standing up": "ফোন আড়াআড়ি বা খাড়া ধরলেও ছবি সঙ্গে ঘোরে"
 }

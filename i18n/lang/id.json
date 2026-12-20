@@ -231,5 +231,7 @@
  "Phone mic is \"{0}\" in your call apps": "Mikrofon ponsel bernama \"{0}\" di aplikasi panggilan Anda",
  "Mic needs PulseAudio or PipeWire": "Mikrofon memerlukan PulseAudio atau PipeWire",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "Mikrofon bekerja melalui PulseAudio atau PipeWire (pactl), yang tidak ada di PC ini",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Belum ada yang ditemukan. Pastikan Iruist berjalan di PC dan diizinkan oleh firewall-nya."
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "Belum ada yang ditemukan. Pastikan Iruist berjalan di PC dan diizinkan oleh firewall-nya.",
+ "Keep upright": "Tetap tegak",
+ "Turns the picture with the phone, held sideways or standing up": "Memutar gambar mengikuti ponsel, mendatar atau tegak"
 }

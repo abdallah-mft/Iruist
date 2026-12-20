@@ -274,6 +274,7 @@ object Engine {
         camera.close()
         encoder?.release()
         encoder = null
+        watchTilt(false)
         started = false
         applied = JSONObject()
         _status.value = Status()
@@ -387,7 +388,9 @@ object Engine {
         val micMode = changed("noise")
         val bitrate = changed("bitrate")
         val mic = changed("mic")
+        val upright = changed("upright")
         applied = JSONObject(next.toString())
+        if (upright) onUprightChanged()
         if (restart) {
             meterX = -1f; meterY = -1f
             startPipeline(fromState = true)
@@ -466,12 +469,16 @@ object Engine {
         applied = JSONObject(s.toString())
         fixes.forEach { (k, v) -> applied.put(k, v ?: JSONObject.NULL) }
         _preview.value = PreviewInfo(mode.w, mode.h, rotationFor(lens), lens.front)
+        watchTilt(true)
         camera.open(lens, mode, enc.inputSurface, previewTexture, captureParams().copy(fps = mode.fps))
         syncAudio()
         sendCaps(lens)
         if (fixes.isNotEmpty()) set(fixes)
         if (lens.id != previousLens) autoRotate(lens)
     }
+
+    /** Stream rotation follows the phone only while "Keep upright" is on. */
+    private fun onUprightChanged() { currentLens()?.let { autoRotate(it) } }
 
     private fun maxBitrate(m: Mode) = when {
         m.w >= 3840 -> if (m.fps > 30) 80_000 else 60_000
@@ -489,8 +496,40 @@ object Engine {
 
     // ---------- orientation ----------
 
-    private fun rotationFor(l: Lens): Int =
-        if (l.front) (l.sensorOrientation + displayRotation) % 360 else (l.sensorOrientation - displayRotation + 360) % 360
+    private fun rotationFor(l: Lens, display: Int = displayRotation): Int =
+        if (l.front) (l.sensorOrientation + display) % 360 else (l.sensorOrientation - display + 360) % 360
+
+    /**
+     * How the phone is held, from gravity, as the display rotation that would match it
+     * (0, 90, 180, 270); -1 until known. The app itself stays in landscape, so the display
+     * cannot say when the phone stands upright or the screen is off.
+     */
+    private var heldRotation = -1
+    private var tiltQuadrant = -1
+    private val tilt by lazy {
+        object : android.view.OrientationEventListener(app) {
+            override fun onOrientationChanged(o: Int) {
+                if (o != ORIENTATION_UNKNOWN) handler.post { onTilt(o) }
+            }
+        }
+    }
+
+    /** Snap to the nearest quarter turn, only once 15 degrees past the halfway line. */
+    private fun onTilt(deg: Int) {
+        val q = ((deg + 45) / 90 % 4) * 90
+        if (q == tiltQuadrant) return
+        val off = kotlin.math.abs(((deg - q + 540) % 360) - 180)
+        if (tiltQuadrant >= 0 && off > 30) return
+        tiltQuadrant = q
+        // Device turned clockwise by q = display rotated the other way.
+        heldRotation = (360 - q) % 360
+        currentLens()?.let { autoRotate(it) }
+    }
+
+    private fun watchTilt(on: Boolean) {
+        runCatching { if (on && tilt.canDetectOrientation()) tilt.enable() else tilt.disable() }
+        if (!on) { tiltQuadrant = -1; heldRotation = -1 }
+    }
 
     /** Called by the activity with the display rotation in degrees (90 or 270 in landscape). */
     fun onDisplayRotation(deg: Int) = handler.post {
@@ -503,7 +542,9 @@ object Engine {
     }
 
     private fun autoRotate(l: Lens) {
-        val rot = rotationFor(l)
+        // "Keep upright" off: the rotation is whatever was set by hand.
+        if (!_state.value.optBoolean("upright", true)) return
+        val rot = rotationFor(l, if (heldRotation >= 0) heldRotation else displayRotation)
         if (_state.value.optInt("rot", 0) != rot) set(mapOf("rot" to rot))
     }
 

@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "通話アプリではスマホのマイクは「{0}」です",
  "Mic needs PulseAudio or PipeWire": "マイクには PulseAudio か PipeWire が必要です",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "マイクは PulseAudio か PipeWire (pactl) を使いますが、この PC にはありません",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "まだ見つかりません。PC で Iruist が起動していて、ファイアウォールで許可されているか確認してください。"
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "まだ見つかりません。PC で Iruist が起動していて、ファイアウォールで許可されているか確認してください。",
+ "Keep upright": "向きを自動で保つ",
+ "Turns the picture with the phone, held sideways or standing up": "スマホを横でも縦でも、向きに合わせて映像を回転します"
 }

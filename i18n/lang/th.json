@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "ในแอปโทร ไมค์ของโทรศัพท์ชื่อ \"{0}\"",
  "Mic needs PulseAudio or PipeWire": "ไมค์ต้องใช้ PulseAudio หรือ PipeWire",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "ไมค์ทำงานผ่าน PulseAudio หรือ PipeWire (pactl) ซึ่งพีซีนี้ไม่มี",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "ยังไม่พบอะไร ตรวจสอบว่า Iruist ทำงานอยู่บนพีซีและไฟร์วอลล์ของพีซีอนุญาต"
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "ยังไม่พบอะไร ตรวจสอบว่า Iruist ทำงานอยู่บนพีซีและไฟร์วอลล์ของพีซีอนุญาต",
+ "Keep upright": "ตั้งตรงอัตโนมัติ",
+ "Turns the picture with the phone, held sideways or standing up": "หมุนภาพตามโทรศัพท์ ไม่ว่าจะถือแนวนอนหรือแนวตั้ง"
 }

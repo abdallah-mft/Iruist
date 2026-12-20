@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "कॉल ऐप्स में फ़ोन का माइक \"{0}\" है",
  "Mic needs PulseAudio or PipeWire": "माइक के लिए PulseAudio या PipeWire ज़रूरी है",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "माइक PulseAudio या PipeWire (pactl) से चलता है, जो इस पीसी पर नहीं है",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "अभी तक कुछ नहीं मिला। देखें कि पीसी पर Iruist चल रहा है और उसका फ़ायरवॉल इसे अनुमति देता है।"
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "अभी तक कुछ नहीं मिला। देखें कि पीसी पर Iruist चल रहा है और उसका फ़ायरवॉल इसे अनुमति देता है।",
+ "Keep upright": "सीधा रखें",
+ "Turns the picture with the phone, held sideways or standing up": "फ़ोन आड़ा हो या खड़ा, तस्वीर उसके साथ घूमती है"
 }

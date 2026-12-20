@@ -239,5 +239,7 @@
  "Phone mic is \"{0}\" in your call apps": "میکروفون گوشی در برنامه‌های تماس «{0}» است",
  "Mic needs PulseAudio or PipeWire": "میکروفون به PulseAudio یا PipeWire نیاز دارد",
  "The microphone works through PulseAudio or PipeWire (pactl), which this PC does not have": "میکروفون از طریق PulseAudio یا PipeWire (pactl) کار می‌کند که این رایانه ندارد",
- "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "هنوز چیزی پیدا نشد. بررسی کنید Iruist روی رایانه در حال اجرا باشد و دیوار آتش آن اجازه دهد."
+ "Nothing found yet. Check that Iruist is running on the PC and allowed through its firewall.": "هنوز چیزی پیدا نشد. بررسی کنید Iruist روی رایانه در حال اجرا باشد و دیوار آتش آن اجازه دهد.",
+ "Keep upright": "صاف نگه دار",
+ "Turns the picture with the phone, held sideways or standing up": "تصویر را همراه گوشی می‌چرخاند، افقی یا عمودی"
 }
