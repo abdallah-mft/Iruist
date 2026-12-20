@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1
+
+Fixes Wi-Fi on Linux. Windows stays on 1.1.0: nothing changed there.
+
+- Linux: phones now connect over Wi-Fi. Iruist announced itself under the computer's own name, which avahi-daemon already answers with an IPv6 link-local address; the phone dialed that address and stayed at "trying to connect". Iruist now announces its own name, IPv4 only.
+- Linux: the window preview shows the phone's video. WebKitGTK 2.52 rejected the H.264 stream as sent, so the preview stayed at "Waiting for video" while the camera worked in other apps.
+- Phone: uses only IPv4 addresses for the PC, and a bad address is a failed attempt that is retried instead of a connection that hangs.
+
+Tested on:
+- Xubuntu 24.04 (WebKitGTK 2.52) with a Xiaomi phone on Android 16 over Wi-Fi
+- The preview decoder in WebKitGTK 2.52 with a 1080p High-profile stream
+
 ## 1.1.0
 
 Iruist now runs on Linux.
